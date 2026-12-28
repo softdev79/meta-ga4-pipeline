@@ -1,0 +1,12 @@
+fastapi~=0.170
+uvicorn[standard]~=0.58
+sqlalchemy~=2.1
+pydantic~=2.14
+pydantic-settings~=2.16
+PyJWT~=2.15
+prometheus-client~=0.21
+httpx2~=2.18               # HTTP client for the scripts and the tests
+psycopg[binary]>=3.2      # only used with a PostgreSQL URL
+boto3>=1.40               # only used when MERIDIAN_EVENT_QUEUE_URL is set
+pytest~=9.2
+moto[sqs]>=5              # tests only: a fake AWS in memory

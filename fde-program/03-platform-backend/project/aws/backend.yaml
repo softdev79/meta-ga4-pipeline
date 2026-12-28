@@ -1,0 +1,201 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  FDE Module 3 lab. The Meridian API and its background worker on one small server, with Amazon SQS between them and
+  a dead-letter queue for messages that keep failing. No inbound ports are open unless you ask for CloudFront in Module 4.
+
+Parameters:
+  RepoUrl:
+    Type: String
+    Description: Your own copy of this program on GitHub, for example https://github.com/YOUR-NAME/YOUR-REPO.git
+    AllowedPattern: https://.+\.git
+  Branch: {Type: String, Default: main}
+  InstanceType: {Type: String, Default: t3.micro, AllowedValues: [t3.micro, t3.small]}
+  CloudFrontPrefixList:
+    Type: String
+    Default: ""
+    Description: Leave empty now. Module 4 fills this in so that CloudFront, and only CloudFront, may reach the API.
+  Ami:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id
+
+Conditions:
+  OpenToCloudFront: !Not [!Equals [!Ref CloudFrontPrefixList, ""]]
+
+Resources:
+  Vpc:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.30.0.0/24
+      EnableDnsHostnames: true
+      Tags: [{Key: Name, Value: meridian-backend-lab}]
+  Gateway: {Type: AWS::EC2::InternetGateway}
+  GatewayLink:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties: {VpcId: !Ref Vpc, InternetGatewayId: !Ref Gateway}
+  Subnet:
+    Type: AWS::EC2::Subnet
+    Properties: {VpcId: !Ref Vpc, CidrBlock: 10.30.0.0/26, MapPublicIpOnLaunch: true}
+  Routes:
+    Type: AWS::EC2::RouteTable
+    Properties: {VpcId: !Ref Vpc}
+  WayOut:
+    Type: AWS::EC2::Route
+    DependsOn: GatewayLink
+    Properties: {RouteTableId: !Ref Routes, DestinationCidrBlock: 0.0.0.0/0, GatewayId: !Ref Gateway}
+  SubnetRoutes:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: {SubnetId: !Ref Subnet, RouteTableId: !Ref Routes}
+
+  Firewall:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      VpcId: !Ref Vpc
+      GroupDescription: Meridian API - nobody can connect from the internet
+      SecurityGroupEgress:
+        - {IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0, Description: "AWS APIs, GitHub and PyPI"}
+        - {IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: 0.0.0.0/0, Description: Ubuntu package mirror}
+  LetCloudFrontIn:
+    Type: AWS::EC2::SecurityGroupIngress
+    Condition: OpenToCloudFront
+    Properties:
+      GroupId: !GetAtt Firewall.GroupId
+      IpProtocol: tcp
+      FromPort: 8000
+      ToPort: 8000
+      SourcePrefixListId: !Ref CloudFrontPrefixList
+      Description: Only the servers of CloudFront
+
+  Events:
+    Type: AWS::SQS::Queue
+    Properties:
+      VisibilityTimeout: 60               # a worker has 60 seconds to finish before the message is shown to someone else
+      MessageRetentionPeriod: 345600      # 4 days: long enough to survive a bad weekend
+      ReceiveMessageWaitTimeSeconds: 20   # long polling: fewer empty calls, faster delivery
+      SqsManagedSseEnabled: true
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt DeadLetters.Arn
+        maxReceiveCount: 5
+  DeadLetters:
+    Type: AWS::SQS::Queue
+    Properties:
+      MessageRetentionPeriod: 1209600     # 14 days, the maximum: somebody has to find time to look
+      SqsManagedSseEnabled: true
+  SomethingIsStuck:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: At least one event failed five times. Read it, fix the cause, then send it back to the main queue.
+      Namespace: AWS/SQS
+      MetricName: ApproximateNumberOfMessagesVisible
+      Dimensions: [{Name: QueueName, Value: !GetAtt DeadLetters.QueueName}]
+      Statistic: Maximum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+
+  ServerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{Effect: Allow, Principal: {Service: ec2.amazonaws.com}, Action: "sts:AssumeRole"}]
+      ManagedPolicyArns: [!Sub "arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore"]
+      Policies:
+        - PolicyName: use-the-event-queue
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [sqs:SendMessage, sqs:ReceiveMessage, sqs:DeleteMessage]
+                Resource: !GetAtt Events.Arn
+  ServerProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties: {Roles: [!Ref ServerRole]}
+
+  Server:
+    Type: AWS::EC2::Instance
+    DependsOn: [WayOut, SubnetRoutes]
+    Properties:
+      SubnetId: !Ref Subnet
+      ImageId: !Ref Ami
+      InstanceType: !Ref InstanceType
+      IamInstanceProfile: !Ref ServerProfile
+      SecurityGroupIds: [!GetAtt Firewall.GroupId]
+      MetadataOptions: {HttpTokens: required, HttpEndpoint: enabled}
+      BlockDeviceMappings:
+        - DeviceName: /dev/sda1
+          Ebs: {VolumeSize: 10, VolumeType: gp3, Encrypted: true, DeleteOnTermination: true}
+      Tags: [{Key: Name, Value: meridian-backend}]
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          set -euxo pipefail
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update
+          apt-get install -y git python3-venv
+          useradd --system --create-home --home-dir /srv/meridian meridian
+
+          # Get the code, then the one folder we need. Works whether the program is the whole repo or a folder inside it.
+          git clone --depth 1 --branch "${Branch}" "${RepoUrl}" /srv/code
+          app=$(dirname "$(dirname "$(find /srv/code -path '*03-platform-backend/project/app/main.py')")")
+          python3 -m venv /srv/venv
+          /srv/venv/bin/pip install --no-cache-dir -r "$app/requirements.txt"
+
+          # Secrets are made here, on the machine. Never put them in this script: everybody who may look at the
+          # instance settings can read its user data.
+          umask 077
+          cat > /etc/meridian.env <<EOF
+          MERIDIAN_ENV=prod
+          MERIDIAN_DATABASE_URL=sqlite:////srv/meridian/meridian.db
+          MERIDIAN_JWT_SECRET=$(openssl rand -hex 32)
+          MERIDIAN_WEBHOOK_SECRET=$(openssl rand -hex 32)
+          MERIDIAN_DEMO_PASSWORD=$(openssl rand -hex 8)
+          MERIDIAN_EVENT_QUEUE_URL=${Events}
+          EOF
+          umask 022
+
+          for unit in api worker; do
+            [ "$unit" = api ] && run="uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-access-log" || run="python -m app.worker"
+            cat > "/etc/systemd/system/meridian-$unit.service" <<EOF
+          [Unit]
+          Description=Meridian $unit
+          After=network-online.target
+          Wants=network-online.target
+          [Service]
+          User=meridian
+          WorkingDirectory=$app
+          EnvironmentFile=/etc/meridian.env
+          ExecStart=/srv/venv/bin/$run
+          Restart=always
+          RestartSec=3
+          NoNewPrivileges=true
+          ProtectSystem=strict
+          ReadWritePaths=/srv/meridian
+          PrivateTmp=true
+          [Install]
+          WantedBy=multi-user.target
+          EOF
+          done
+
+          set -a; . /etc/meridian.env; set +a
+          (cd "$app" && runuser -u meridian --preserve-environment -- /srv/venv/bin/python -m app.seed)
+          systemctl daemon-reload
+          systemctl enable --now meridian-api meridian-worker
+          touch /var/log/meridian-ready
+
+Outputs:
+  InstanceId: {Value: !Ref Server}
+  OpenAShell:
+    Value: !Sub aws ssm start-session --region ${AWS::Region} --target ${Server}
+  OpenTheTunnel:
+    Value: !Sub >-
+      aws ssm start-session --region ${AWS::Region} --target ${Server}
+      --document-name AWS-StartPortForwardingSession --parameters portNumber=8000,localPortNumber=8000
+  ReadThePassword:
+    Value: !Sub >-
+      aws ssm start-session --region ${AWS::Region} --target ${Server} --document-name AWS-StartInteractiveCommand
+      --parameters command="sudo grep DEMO_PASSWORD /etc/meridian.env"
+  ApiDomain: {Value: !GetAtt Server.PublicDnsName, Description: Module 4 needs this}
+  EventQueue: {Value: !Ref Events}
+  DeadLetterQueue: {Value: !Ref DeadLetters}
