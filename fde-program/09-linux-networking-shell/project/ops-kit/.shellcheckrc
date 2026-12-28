@@ -1,0 +1,4 @@
+source-path=SCRIPTDIR
+external-sources=true
+# The checks in audit.sh are functions that another function calls by name.
+disable=SC2329

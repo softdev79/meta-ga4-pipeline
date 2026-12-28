@@ -1,0 +1,30 @@
+# One good answer for the lab "Make the shop a real service".   Copy it to /etc/systemd/system/shop.service, then:
+#   systemctl daemon-reload && systemctl enable --now shop
+[Unit]
+Description=Meridian shop
+After=network-online.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
+Wants=network-online.target
+
+[Service]
+EnvironmentFile=/srv/shop/shop.env
+ExecStart=/usr/bin/python3 /srv/shop/shop.py
+# It crashed? Start it again after 2 seconds. But when it crashes 5 times in a minute, stop: then a person has to look.
+Restart=on-failure
+RestartSec=2
+
+# This program may read its own folder and talk to the network. Everything else is closed.
+DynamicUser=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallFilter=@system-service
+MemoryMax=200M
+
+[Install]
+WantedBy=multi-user.target

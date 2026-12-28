@@ -1,0 +1,7 @@
+[Unit]
+Description=Tell a person that %i failed
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/meridian-ops.env
+ExecStart=/opt/meridian-ops/alert.sh %i

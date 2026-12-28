@@ -1,0 +1,254 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  FDE Module 9 lab. A real network: public and private subnets in two zones, a small Linux server that does the work of a NAT gateway,
+  and a private server without any public address. Costs about 3 US cents per hour of your credits. Delete it after the lab.
+
+Parameters:
+  RepoUrl: {Type: String, Description: "The https address of your copy of this repository. It must be public, or the servers cannot read it."}
+  Branch: {Type: String, Default: main}
+  InstanceType: {Type: String, Default: t3.micro, AllowedValues: [t3.micro, t3.small]}
+  Ami:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
+  AlertEmail: {Type: String, Default: "", Description: "Optional. Who gets a mail when a job on the private server fails?"}
+
+Conditions:
+  HasEmail: !Not [!Equals [!Ref AlertEmail, ""]]
+
+Resources:
+  # ---- the network: 65,536 addresses, cut into parts of 256 ----------------------------------------------------------------
+  Vpc:
+    Type: AWS::EC2::VPC
+    Properties: {CidrBlock: 10.20.0.0/16, EnableDnsHostnames: true, Tags: [{Key: Name, Value: meridian}]}
+  PublicA:
+    Type: AWS::EC2::Subnet
+    Properties: {VpcId: !Ref Vpc, CidrBlock: 10.20.1.0/24, AvailabilityZone: !Select [0, !GetAZs ""], Tags: [{Key: Name, Value: public-a}]}
+  PublicB:
+    Type: AWS::EC2::Subnet
+    Properties: {VpcId: !Ref Vpc, CidrBlock: 10.20.2.0/24, AvailabilityZone: !Select [1, !GetAZs ""], Tags: [{Key: Name, Value: public-b}]}
+  PrivateA:
+    Type: AWS::EC2::Subnet
+    Properties: {VpcId: !Ref Vpc, CidrBlock: 10.20.11.0/24, AvailabilityZone: !Select [0, !GetAZs ""], Tags: [{Key: Name, Value: private-a}]}
+  PrivateB:
+    Type: AWS::EC2::Subnet
+    Properties: {VpcId: !Ref Vpc, CidrBlock: 10.20.12.0/24, AvailabilityZone: !Select [1, !GetAZs ""], Tags: [{Key: Name, Value: private-b}]}
+
+  # A subnet is "public" only because its route table has a way to the internet gateway.
+  Internet: {Type: AWS::EC2::InternetGateway}
+  InternetLink:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties: {VpcId: !Ref Vpc, InternetGatewayId: !Ref Internet}
+  PublicRoutes:
+    Type: AWS::EC2::RouteTable
+    Properties: {VpcId: !Ref Vpc, Tags: [{Key: Name, Value: public}]}
+  PublicWayOut:
+    Type: AWS::EC2::Route
+    DependsOn: InternetLink
+    Properties: {RouteTableId: !Ref PublicRoutes, DestinationCidrBlock: 0.0.0.0/0, GatewayId: !Ref Internet}
+  PublicALink:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: {SubnetId: !Ref PublicA, RouteTableId: !Ref PublicRoutes}
+  PublicBLink:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: {SubnetId: !Ref PublicB, RouteTableId: !Ref PublicRoutes}
+  PrivateRoutes:
+    Type: AWS::EC2::RouteTable
+    Properties: {VpcId: !Ref Vpc, Tags: [{Key: Name, Value: private}]}
+  PrivateWayOut:
+    Type: AWS::EC2::Route
+    Properties: {RouteTableId: !Ref PrivateRoutes, DestinationCidrBlock: 0.0.0.0/0, InstanceId: !Ref Router}
+  PrivateALink:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: {SubnetId: !Ref PrivateA, RouteTableId: !Ref PrivateRoutes}
+  PrivateBLink:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: {SubnetId: !Ref PrivateB, RouteTableId: !Ref PrivateRoutes}
+  WayToS3:       # free. Packages of Amazon Linux and our backups live in S3, so this traffic does not go through the router.
+    Type: AWS::EC2::VPCEndpoint
+    Properties: {VpcId: !Ref Vpc, ServiceName: !Sub "com.amazonaws.${AWS::Region}.s3", VpcEndpointType: Gateway, RouteTableIds: [!Ref PrivateRoutes]}
+
+  # ---- firewalls: a security group is a list of what may come in ---------------------------------------------------------------
+  RouterFirewall:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: The router passes on web traffic of the private subnets
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 10.20.0.0/16, Description: HTTPS from inside}
+        - {IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: 10.20.0.0/16, Description: HTTP from inside}
+        - {IpProtocol: icmp, FromPort: -1, ToPort: -1, CidrIp: 10.20.0.0/16, Description: ping from inside}
+  PrivateFirewall:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Only the router may talk to the private server
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - {IpProtocol: icmp, FromPort: -1, ToPort: -1, SourceSecurityGroupId: !Ref RouterFirewall, Description: ping from the router}
+
+  # ---- what the servers may do -----------------------------------------------------------------------------------------------------
+  RouterRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{Effect: Allow, Principal: {Service: ec2.amazonaws.com}, Action: "sts:AssumeRole"}]
+      ManagedPolicyArns: [!Sub "arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore"]
+  RouterProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties: {Roles: [!Ref RouterRole]}
+  PrivateRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{Effect: Allow, Principal: {Service: ec2.amazonaws.com}, Action: "sts:AssumeRole"}]
+      ManagedPolicyArns: [!Sub "arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore"]
+      Policies:
+        - PolicyName: backups-and-alerts
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              # The server can add backups, but it cannot read or delete them. Somebody who takes over the server cannot destroy them.
+              - {Effect: Allow, Action: "s3:PutObject", Resource: !Sub "${Backups.Arn}/*"}
+              - {Effect: Allow, Action: "sns:Publish", Resource: !Ref Alerts}
+  PrivateProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties: {Roles: [!Ref PrivateRole]}
+
+  # ---- the two servers -----------------------------------------------------------------------------------------------------------------
+  Router:
+    Type: AWS::EC2::Instance
+    DependsOn: [PublicWayOut, PublicALink]
+    Properties:
+      ImageId: !Ref Ami
+      InstanceType: !Ref InstanceType
+      IamInstanceProfile: !Ref RouterProfile
+      SourceDestCheck: false                 # normally AWS drops packets that are not for the server itself. A router gets only such packets.
+      NetworkInterfaces: [{DeviceIndex: "0", SubnetId: !Ref PublicA, AssociatePublicIpAddress: true, GroupSet: [!Ref RouterFirewall]}]
+      MetadataOptions: {HttpTokens: required, HttpEndpoint: enabled}
+      BlockDeviceMappings: [{DeviceName: /dev/xvda, Ebs: {VolumeSize: 8, VolumeType: gp3, Encrypted: true, DeleteOnTermination: true}}]
+      Tags: [{Key: Name, Value: meridian-router}]
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          set -euxo pipefail
+          dnf -y install git nftables
+          mkdir -p /etc/sysctl.d /etc/nftables
+          echo 'net.ipv4.ip_forward = 1' > /etc/sysctl.d/50-router.conf
+          sysctl -p /etc/sysctl.d/50-router.conf
+          card=$(ip -o -4 route show to default | awk '{ print $5; exit }')
+          cat > /etc/nftables/nat.nft <<EOF
+          table ip router
+          delete table ip router
+          table ip router {     # our own table, so we never touch rules of others
+            chain out {
+              type nat hook postrouting priority srcnat;
+              ip saddr 10.20.0.0/16 oifname "$card" masquerade
+            }
+          }
+          EOF
+          cat > /etc/systemd/system/nat.service <<'EOF'
+          [Unit]
+          Description=Hide the private subnets behind this server
+          After=network.target
+          [Service]
+          Type=oneshot
+          RemainAfterExit=yes
+          ExecStart=/usr/sbin/nft -f /etc/nftables/nat.nft
+          [Install]
+          WantedBy=multi-user.target
+          EOF
+          systemctl daemon-reload
+          systemctl enable --now nat.service
+          # The router works from here on. Now make it safe. Nobody needs SSH here: Session Manager works without any open port.
+          systemctl disable --now sshd
+          git clone --depth 1 --branch "${Branch}" "${RepoUrl}" /opt/code
+          kit=$(dirname "$(find /opt/code -path '*09-linux-networking-shell/project/ops-kit/harden.sh')")
+          "$kit/harden.sh" --apply --yes --allow ""
+          touch /var/log/meridian-ready
+
+  PrivateServer:
+    Type: AWS::EC2::Instance
+    DependsOn: [PrivateWayOut, PrivateALink, WayToS3]
+    Properties:
+      SubnetId: !Ref PrivateA
+      ImageId: !Ref Ami
+      InstanceType: !Ref InstanceType
+      IamInstanceProfile: !Ref PrivateProfile
+      SecurityGroupIds: [!Ref PrivateFirewall]
+      MetadataOptions: {HttpTokens: required, HttpEndpoint: enabled}
+      BlockDeviceMappings: [{DeviceName: /dev/xvda, Ebs: {VolumeSize: 8, VolumeType: gp3, Encrypted: true, DeleteOnTermination: true}}]
+      Tags: [{Key: Name, Value: meridian-private}]
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          set -euxo pipefail
+          for _ in $(seq 60); do curl -s -o /dev/null -m 5 https://github.com && break; sleep 5; done    # the router may need a minute longer
+          dnf -y install git nftables sqlite
+          git clone --depth 1 --branch "${Branch}" "${RepoUrl}" /opt/code
+          kit=$(dirname "$(find /opt/code -path '*09-linux-networking-shell/project/ops-kit/harden.sh')")
+          mkdir -p /srv/shop
+          sqlite3 /srv/shop/shop.db "CREATE TABLE orders (id INTEGER PRIMARY KEY, paise INTEGER);
+            WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 12000) INSERT INTO orders SELECT i, i * 100 FROM n;"
+          BACKUP_DB=/srv/shop/shop.db BACKUP_OPTIONS="--s3 s3://${Backups}/shop" ALERT_TOPIC="${Alerts}" AWS_REGION="${AWS::Region}" "$kit/install.sh"
+          systemctl disable --now sshd
+          "$kit/harden.sh" --apply --yes --allow ""
+          touch /var/log/meridian-ready
+
+  # The router is a single point of failure. When its hardware breaks, AWS moves it to another machine, with the same address.
+  RouterBroken:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: The hardware below the router has a problem. AWS moves it by itself.
+      Namespace: AWS/EC2
+      MetricName: StatusCheckFailed_System
+      Dimensions: [{Name: InstanceId, Value: !Ref Router}]
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 2
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      AlarmActions: [!Sub "arn:${AWS::Partition}:automate:${AWS::Region}:ec2:recover"]
+
+  # ---- backups, alerts, and a diary of the network ----------------------------------------------------------------------------------------
+  Backups:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub "meridian-backups-${AWS::AccountId}-${AWS::Region}"
+      VersioningConfiguration: {Status: Enabled}          # even an overwritten backup still exists
+      BucketEncryption: {ServerSideEncryptionConfiguration: [{ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}}]}
+      PublicAccessBlockConfiguration: {BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true}
+      LifecycleConfiguration:
+        Rules: [{Id: thirty-days, Status: Enabled, ExpirationInDays: 30, NoncurrentVersionExpiration: {NoncurrentDays: 30}}]
+  Alerts:
+    Type: AWS::SNS::Topic
+    Properties:
+      Subscription: !If [HasEmail, [{Protocol: email, Endpoint: !Ref AlertEmail}], !Ref "AWS::NoValue"]
+  FlowLogs:
+    Type: AWS::Logs::LogGroup
+    Properties: {RetentionInDays: 3}
+  FlowRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{Effect: Allow, Principal: {Service: vpc-flow-logs.amazonaws.com}, Action: "sts:AssumeRole"}]
+      Policies:
+        - PolicyName: write-the-diary
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement: [{Effect: Allow, Action: ["logs:CreateLogStream", "logs:PutLogEvents", "logs:DescribeLogStreams"], Resource: !GetAtt FlowLogs.Arn}]
+  Diary:
+    Type: AWS::EC2::FlowLog
+    Properties: {ResourceType: VPC, ResourceId: !Ref Vpc, TrafficType: ALL, LogGroupName: !Ref FlowLogs, DeliverLogsPermissionArn: !GetAtt FlowRole.Arn, MaxAggregationInterval: 60}
+
+Outputs:
+  Router: {Value: !Ref Router}
+  RouterPublicAddress: {Value: !GetAtt Router.PublicIp}
+  PrivateServer: {Value: !Ref PrivateServer}
+  PrivateAddress: {Value: !GetAtt PrivateServer.PrivateIp}
+  PrivateRouteTable: {Value: !Ref PrivateRoutes}
+  BackupBucket: {Value: !Ref Backups}
+  FlowLogGroup: {Value: !Ref FlowLogs}
+  OpenPrivateShell: {Value: !Sub "aws ssm start-session --region ${AWS::Region} --target ${PrivateServer}"}
+  OpenRouterShell: {Value: !Sub "aws ssm start-session --region ${AWS::Region} --target ${Router}"}
