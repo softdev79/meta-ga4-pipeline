@@ -78,3 +78,14 @@ def test_the_refund_is_settled_by_the_gateway(api, gateway, paid_order):
     refund = api("priya").post(f"/orders/{order['id']}/refunds", {"amount_paise": 500, "reason": "late"}).json()
     assert gateway("refund.processed", str(refund["id"]), 500).json() == {"result": "refunded"}
     assert api("priya").get(f"/orders/{order['id']}").json()["refunds"][0]["status"] == "processed"
+
+
+def test_cash_is_paid_at_the_door_and_can_be_refunded_later(api, new_order):
+    order = new_order(method="cod")
+    path = f"/orders/{order['id']}"
+    for to in ("picking", "packed", "shipped"):
+        assert api("arjun").post(f"{path}/status", {"to": to}).status_code == 200
+    assert api("sofia").get(path).json()["paid_paise"] == 0
+    api("arjun").post(f"{path}/status", {"to": "delivered"})
+    assert api("sofia").get(path).json()["paid_paise"] == order["total_paise"]
+    assert api("priya").post(f"{path}/refunds", {"amount_paise": 100, "reason": "late"}).status_code == 201

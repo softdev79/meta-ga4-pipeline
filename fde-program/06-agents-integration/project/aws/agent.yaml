@@ -1,0 +1,183 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  FDE Module 6 lab. The agent as an AWS Lambda function, its memory in DynamoDB, the two partner mocks as a second function.
+  Everything here stays inside the always-free limits. Only the model calls cost a little (Brain=offline costs nothing).
+
+Parameters:
+  BackendUrl: {Type: String, Description: "The address of your Module 4 website. aws/deploy.sh finds it for you.", AllowedPattern: "https://.+"}
+  Brain: {Type: String, Default: bedrock, AllowedValues: [bedrock, offline], Description: Use offline if your account has no access to Bedrock}
+  ChatModel: {Type: String, Default: "amazon.nova-lite-v1:0", Description: "Pick an active on-demand model that can use tools. tools/aws/doctor.py shows them."}
+  PartnerTrouble: {Type: Number, Default: 0.1, MinValue: 0, MaxValue: 1, Description: The share of partner calls that fail on purpose}
+  AlertEmail: {Type: String, Default: "", Description: Optional. Gets a message when a refund waits for a decision or when the agent fails.}
+
+Conditions:
+  HasEmail: !Not [!Equals [!Ref AlertEmail, ""]]
+
+Resources:
+  # Provisioned capacity on purpose: 25 read and 25 write units are always free, on-demand tables are not.
+  Work:   # approvals and the audit log
+    Type: AWS::DynamoDB::Table
+    Properties:
+      AttributeDefinitions: [{AttributeName: pk, AttributeType: S}, {AttributeName: sk, AttributeType: S}]
+      KeySchema: [{AttributeName: pk, KeyType: HASH}, {AttributeName: sk, KeyType: RANGE}]
+      ProvisionedThroughput: {ReadCapacityUnits: 5, WriteCapacityUnits: 5}
+      PointInTimeRecoverySpecification: {PointInTimeRecoveryEnabled: false}   # a real client would switch this on: it is the record of who paid what
+  Threads:   # conversations and waiting workflows, written by LangGraph. The names PK, SK and ttl are fixed by its DynamoDB plugin.
+    Type: AWS::DynamoDB::Table
+    Properties:
+      AttributeDefinitions: [{AttributeName: PK, AttributeType: S}, {AttributeName: SK, AttributeType: S}]
+      KeySchema: [{AttributeName: PK, KeyType: HASH}, {AttributeName: SK, KeyType: RANGE}]
+      ProvisionedThroughput: {ReadCapacityUnits: 10, WriteCapacityUnits: 10}
+      TimeToLiveSpecification: {AttributeName: ttl, Enabled: true}   # conversations disappear after 30 days
+
+  AgentLogs:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: !Sub "/aws/lambda/${AWS::StackName}", RetentionInDays: 14}
+  PartnerLogs:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: !Sub "/aws/lambda/${AWS::StackName}-partners", RetentionInDays: 14}
+
+  AgentRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: "sts:AssumeRole"}]
+      Policies:
+        - PolicyName: only-what-the-agent-needs
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - {Effect: Allow, Action: ["logs:CreateLogStream", "logs:PutLogEvents"], Resource: !GetAtt AgentLogs.Arn}
+              - Effect: Allow
+                Action: ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem", "dynamodb:Query"]
+                Resource: !GetAtt Work.Arn
+              - Effect: Allow
+                Action: ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:Query", "dynamodb:BatchGetItem", "dynamodb:BatchWriteItem"]
+                Resource: !GetAtt Threads.Arn
+              - {Effect: Allow, Action: "sns:Publish", Resource: !Ref Messages}
+              - {Effect: Allow, Action: "bedrock:InvokeModel", Resource: !Sub "arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/${ChatModel}"}
+              - {Effect: Allow, Action: "ssm:GetParameters", Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/meridian/*"}
+  PartnerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: "sts:AssumeRole"}]
+      Policies:
+        - PolicyName: only-what-the-mocks-need
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - {Effect: Allow, Action: ["logs:CreateLogStream", "logs:PutLogEvents"], Resource: !GetAtt PartnerLogs.Arn}
+              - {Effect: Allow, Action: "ssm:GetParameters", Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/meridian/*"}
+
+  Agent:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Ref AWS::StackName
+      Runtime: python3.13
+      Architectures: [x86_64]
+      Handler: handler.agent
+      MemorySize: 1024   # more memory also means more processor: the first start is twice as fast as with 512
+      Timeout: 60
+      Role: !GetAtt AgentRole.Arn
+      LoggingConfig: {LogGroup: !Ref AgentLogs}
+      Environment:
+        Variables:
+          AGENT_BRAIN: !Ref Brain
+          AGENT_CHAT_MODEL: !Ref ChatModel
+          AGENT_TABLE: !Ref Work
+          AGENT_THREADS_TABLE: !Ref Threads
+          APPROVAL_TOPIC: !Ref Messages
+          MERIDIAN_URL: !Ref BackendUrl
+          COPILOT_URL: !Ref BackendUrl     # the website passes /copilot/* on to Module 5
+          PARTNERS_URL: !GetAtt PartnersAddress.FunctionUrl
+      Code:
+        ZipFile: |
+          def agent(event, context):   # a placeholder; aws/deploy.sh uploads the real code right after this stack exists
+              return {"statusCode": 503, "body": "The code is not here yet. Run aws/deploy.sh."}
+  Partners:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub "${AWS::StackName}-partners"
+      Runtime: python3.13
+      Architectures: [x86_64]
+      Handler: handler.partners
+      MemorySize: 512
+      Timeout: 20
+      Role: !GetAtt PartnerRole.Arn
+      LoggingConfig: {LogGroup: !Ref PartnerLogs}
+      Environment: {Variables: {MERIDIAN_URL: !Ref BackendUrl, MOCK_TROUBLE: !Ref PartnerTrouble}}
+      Code:
+        ZipFile: |
+          def partners(event, context):
+              return {"statusCode": 503, "body": "The code is not here yet. Run aws/deploy.sh."}
+
+  # Both addresses are public. The agent checks the login token first, the partners check their own keys, like real partners do.
+  AgentAddress:
+    Type: AWS::Lambda::Url
+    Properties: {TargetFunctionArn: !Ref Agent, AuthType: NONE}
+  AgentWeb:
+    Type: AWS::Lambda::Permission
+    Properties: {FunctionName: !Ref Agent, Action: "lambda:InvokeFunctionUrl", Principal: "*", FunctionUrlAuthType: NONE}
+  AgentWebPart2:
+    Type: AWS::Lambda::Permission
+    Properties: {FunctionName: !Ref Agent, Action: "lambda:InvokeFunction", Principal: "*", InvokedViaFunctionUrl: true}
+  PartnersAddress:
+    Type: AWS::Lambda::Url
+    Properties: {TargetFunctionArn: !Ref Partners, AuthType: NONE}
+  PartnersWeb:
+    Type: AWS::Lambda::Permission
+    Properties: {FunctionName: !Ref Partners, Action: "lambda:InvokeFunctionUrl", Principal: "*", FunctionUrlAuthType: NONE}
+  PartnersWebPart2:
+    Type: AWS::Lambda::Permission
+    Properties: {FunctionName: !Ref Partners, Action: "lambda:InvokeFunction", Principal: "*", InvokedViaFunctionUrl: true}
+
+  # A refund was approved, but the backend was down in that moment? This job finishes it later.
+  FinishRefunds:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      ScheduleExpression: rate(15 minutes)
+      FlexibleTimeWindow: {Mode: "OFF"}
+      Target: {Arn: !GetAtt Agent.Arn, RoleArn: !GetAtt ScheduleRole.Arn, Input: '{"job": "finish-refunds"}'}
+  ScheduleRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {Service: scheduler.amazonaws.com}
+            Action: "sts:AssumeRole"
+            Condition: {StringEquals: {"aws:SourceAccount": !Ref AWS::AccountId}}
+      Policies:
+        - PolicyName: start-the-job
+          PolicyDocument: {Version: "2012-10-17", Statement: [{Effect: Allow, Action: "lambda:InvokeFunction", Resource: !GetAtt Agent.Arn}]}
+
+  Messages:
+    Type: AWS::SNS::Topic
+    Properties:
+      Subscription: !If [HasEmail, [{Protocol: email, Endpoint: !Ref AlertEmail}], !Ref "AWS::NoValue"]
+  SomethingFailed:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: The agent function failed. Look at its log first.
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions: [{Name: FunctionName, Value: !Ref Agent}]
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref Messages]
+
+Outputs:
+  AgentFunction: {Value: !Ref Agent}
+  PartnersFunction: {Value: !Ref Partners}
+  WorkTable: {Value: !Ref Work}
+  Url: {Value: !GetAtt AgentAddress.FunctionUrl}
+  PartnersUrl: {Value: !GetAtt PartnersAddress.FunctionUrl}
+  Domain: {Value: !Select [2, !Split ["/", !GetAtt AgentAddress.FunctionUrl]], Description: The Module 4 website sends /agent/* here}

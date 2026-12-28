@@ -1,9 +1,9 @@
 import json
 
 import pytest
-from conftest import FakeSource, customer, order, product
 from sqlalchemy import text
 
+from conftest import FakeSource, customer, order, product
 from meridian_ingest.pipeline import TooManyBadRecords, run
 
 

@@ -3,9 +3,9 @@ import json
 import tracemalloc
 
 import boto3
-from conftest import FakeSource, customer
 from moto import mock_aws
 
+from conftest import FakeSource, customer
 from meridian_ingest.export import export, sha256, upload
 
 

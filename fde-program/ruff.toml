@@ -7,4 +7,4 @@ select = ["E", "F", "W", "B", "I"]
 ignore = ["E731", "E501", "B905", "B008"]  # B008 is how FastAPI's Depends() works
 
 [lint.isort]
-known-first-party = ["app", "meridian_ingest", "meridian_data"]
+known-first-party = ["app", "meridian_ingest", "meridian_data", "copilot", "agent", "handler", "conftest", "doctor", "leftovers"]

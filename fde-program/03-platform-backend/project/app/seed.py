@@ -87,7 +87,8 @@ def seed(db: Database, data: dict[str, list[dict]], password: str) -> dict[str, 
     make_stock_agree(data)
     for customer in data["customers"]:
         customer["is_active"] = customer["is_active"] or customer["customer_id"] <= 50  # the demo scripts order as customers 1-50
-    paid = [o for o in data["orders"] if o["payment_method"] != "cod" and o["status"] not in ("placed", "cancelled")]
+    paid = [o for o in data["orders"] if o["status"] in ("delivered", "returned")
+            or (o["payment_method"] != "cod" and o["status"] not in ("placed", "cancelled"))]  # cash is paid at the door
     with db.begin() as s:
         if s.scalar(select(func.count()).select_from(User)):
             raise SystemExit("This database already has data. Delete the file (or use a new database) to start again.")

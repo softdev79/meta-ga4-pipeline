@@ -1,7 +1,7 @@
 import pytest
-from conftest import order
 from pydantic import ValidationError
 
+from conftest import order
 from meridian_ingest.models import Order, Stock
 from meridian_ingest.pipeline import explain
 

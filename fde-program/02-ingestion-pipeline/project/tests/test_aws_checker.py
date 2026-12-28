@@ -6,9 +6,9 @@ from pathlib import Path
 
 import boto3
 import pytest
-from conftest import FakeSource, customer
 from moto import mock_aws
 
+from conftest import FakeSource, customer
 from meridian_ingest.export import export, upload
 
 TEMPLATE = Path(__file__).parents[1] / "aws" / "landing.yaml"

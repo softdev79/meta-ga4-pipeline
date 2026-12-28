@@ -1,10 +1,11 @@
 """Runs the AWS helpers against moto, a fake AWS that lives in memory. No account needed, nothing is charged."""
 import boto3
-import doctor
-import leftovers
 import pytest
 from moto import mock_aws
 from moto.backends import get_backend
+
+import doctor
+import leftovers
 
 
 @pytest.fixture(autouse=True)

@@ -115,6 +115,8 @@ def apply_move(session, actor: str, order: Order, to: str, note: str | None = No
         stock.release(session, order.warehouse, items)
     elif to == "returned":
         stock.take_back(session, order.warehouse, items)
+    elif to == "delivered" and order.payment_method == "cod":  # the courier took the cash at the door
+        session.add(Payment(order_id=order.id, gateway_ref=f"cash_{order.id}", amount_paise=order.total_paise, status="captured"))
     before, order.status = order.status, to
     order.version += 1
     order.updated_at = utcnow()
