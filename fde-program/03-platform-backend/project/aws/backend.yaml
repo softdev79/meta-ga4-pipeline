@@ -1,7 +1,7 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >
   FDE Module 3 lab. The Meridian API and its background worker on one small server, with Amazon SQS between them and
-  a dead-letter queue for messages that keep failing. No inbound ports are open unless you ask for CloudFront in Module 4.
+  a dead-letter queue for messages that keep failing. No inbound port is open: you reach the server through Session Manager.
 
 Parameters:
   RepoUrl:
@@ -10,16 +10,9 @@ Parameters:
     AllowedPattern: https://.+\.git
   Branch: {Type: String, Default: main}
   InstanceType: {Type: String, Default: t3.micro, AllowedValues: [t3.micro, t3.small]}
-  CloudFrontPrefixList:
-    Type: String
-    Default: ""
-    Description: Leave empty now. Module 4 fills this in so that CloudFront, and only CloudFront, may reach the API.
   Ami:
     Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
     Default: /aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id
-
-Conditions:
-  OpenToCloudFront: !Not [!Equals [!Ref CloudFrontPrefixList, ""]]
 
 Resources:
   Vpc:
@@ -54,16 +47,6 @@ Resources:
       SecurityGroupEgress:
         - {IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0, Description: "AWS APIs, GitHub and PyPI"}
         - {IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: 0.0.0.0/0, Description: Ubuntu package mirror}
-  LetCloudFrontIn:
-    Type: AWS::EC2::SecurityGroupIngress
-    Condition: OpenToCloudFront
-    Properties:
-      GroupId: !GetAtt Firewall.GroupId
-      IpProtocol: tcp
-      FromPort: 8000
-      ToPort: 8000
-      SourcePrefixListId: !Ref CloudFrontPrefixList
-      Description: Only the servers of CloudFront
 
   Events:
     Type: AWS::SQS::Queue
@@ -198,6 +181,6 @@ Outputs:
     Value: !Sub >-
       aws ssm start-session --region ${AWS::Region} --target ${Server} --document-name AWS-StartInteractiveCommand
       --parameters command="sudo grep DEMO_PASSWORD /etc/meridian.env"
-  ApiDomain: {Value: !GetAtt Server.PublicDnsName, Description: Module 4 needs this}
+  ApiFirewall: {Value: !GetAtt Firewall.GroupId, Description: Module 4 adds one rule here}
   EventQueue: {Value: !Ref Events}
   DeadLetterQueue: {Value: !Ref DeadLetters}

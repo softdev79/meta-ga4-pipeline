@@ -23,3 +23,6 @@ runs/
 *.pem
 *.key
 credentials
+
+# files that the labs write
+exports/
