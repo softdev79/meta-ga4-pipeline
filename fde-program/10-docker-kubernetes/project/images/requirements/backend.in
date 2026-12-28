@@ -1,0 +1,10 @@
+fastapi~=0.170
+uvicorn[standard]~=0.58
+sqlalchemy~=2.1
+pydantic~=2.14
+pydantic-settings~=2.16
+PyJWT~=2.15
+prometheus-client~=0.21
+httpx2~=2.18
+psycopg[binary]>=3.2
+boto3~=1.45

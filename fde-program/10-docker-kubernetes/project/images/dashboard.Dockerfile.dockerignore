@@ -1,0 +1,7 @@
+*
+!04-ops-dashboard/project
+!10-docker-kubernetes/project/images/dashboard.conf
+**/node_modules
+**/dist
+**/e2e
+**/aws

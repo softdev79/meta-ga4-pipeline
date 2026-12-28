@@ -64,11 +64,15 @@ class SqsBus:
                 raise RuntimeError(f"SQS refused {len(answer['Failed'])} messages: {answer['Failed'][0]}")
 
 
+LOOK_BACK = 1000  # events
+
+
 class Relay:
-    """Moves events from the outbox to the bus and to connected dashboards, in order."""
+    """Moves events from the outbox to the bus, and tells the dashboards that are connected to this server."""
 
     def __init__(self, db: Database, bus, hub, seconds: float):
         self.db, self.bus, self.hub, self.seconds = db, bus, hub, seconds
+        self.told: set[int] | None = None
 
     def deliver_waiting(self, limit: int = 100) -> list[dict]:
         if not self.waiting()[0]:
@@ -83,6 +87,21 @@ class Relay:
                 s.execute(update(Event).where(Event.id.in_([m["id"] for m in messages])).values(published_at=utcnow()))
         return messages
 
+    def news(self) -> list[dict]:
+        """Everything that was delivered since our last look, no matter which copy of this server did it.
+
+        With two copies, copy A delivers an event and a dashboard on copy B wants to hear about it too. So every copy asks the
+        database. "id > last one" would not be enough: event 101 can be saved before event 100. We look back a little instead.
+        """
+        with self.db.read() as s:
+            if self.told is None:  # the first look: start with now, not with the whole history
+                self.told = set(s.scalars(select(Event.id).where(Event.published_at.is_not(None)).order_by(Event.id.desc()).limit(LOOK_BACK)))
+                return []
+            delivered = set(s.scalars(select(Event.id).where(Event.id > max(self.told, default=0) - LOOK_BACK, Event.published_at.is_not(None))))
+            fresh, self.told = delivered - self.told, delivered
+            rows = s.scalars(select(Event).where(Event.id.in_(fresh)).order_by(Event.id)).all() if fresh else []
+            return [as_message(e) for e in rows]
+
     def waiting(self) -> tuple[int, float]:
         with self.db.read() as s:
             count, oldest = s.execute(select(func.count(), func.min(Event.created_at)).where(Event.published_at.is_(None))).one()
@@ -91,10 +110,12 @@ class Relay:
     async def run_forever(self) -> None:
         while True:
             try:
-                messages = await asyncio.to_thread(self.deliver_waiting)
-                for message in messages:
+                if self.told is None:
+                    await asyncio.to_thread(self.news)
+                delivered = await asyncio.to_thread(self.deliver_waiting)
+                for message in await asyncio.to_thread(self.news):
                     self.hub.broadcast(message)
-                if messages:
+                if delivered:
                     continue  # there may be more waiting; do not sleep yet
             except asyncio.CancelledError:
                 raise

@@ -1,0 +1,41 @@
+# The copilot writes every question into a small file (Module 5), so that Sofia can review them. A file belongs to one program at a time.
+# So: one copy, and "Recreate" stops the old one before the new one starts. That is a short break at every release.
+# On AWS the same service keeps its state in DynamoDB. Then it can have as many copies as you like. That is the difference between
+# a service with state and a service without.
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: copilot, labels: {app: copilot}}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: copilot}}
+  strategy: {type: Recreate}
+  template:
+    metadata: {labels: {app: copilot}}
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, fsGroup: 10001, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: copilot
+          image: meridian/copilot
+          ports: [{containerPort: 8100}]
+          env:
+            - {name: MERIDIAN_JWT_SECRET, valueFrom: {secretKeyRef: {name: meridian, key: JWT_SECRET}}}
+          startupProbe: {httpGet: {path: /copilot/health, port: 8100}, periodSeconds: 1, failureThreshold: 60}
+          readinessProbe: {httpGet: {path: /copilot/health, port: 8100}, periodSeconds: 3}
+          livenessProbe: {httpGet: {path: /copilot/health, port: 8100}, periodSeconds: 10, timeoutSeconds: 3}
+          resources: {requests: {cpu: 50m, memory: 64Mi}, limits: {memory: 200Mi}}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          volumeMounts: [{name: data, mountPath: /data}, {name: tmp, mountPath: /tmp}]
+      volumes: [{name: tmp, emptyDir: {}}, {name: data, persistentVolumeClaim: {claimName: copilot}}]
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: copilot}
+spec: {accessModes: [ReadWriteOnce], resources: {requests: {storage: 1Gi}}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: copilot}
+spec:
+  selector: {app: copilot}
+  ports: [{port: 8100}]

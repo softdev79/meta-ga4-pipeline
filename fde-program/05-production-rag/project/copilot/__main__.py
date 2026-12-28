@@ -30,6 +30,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--days", type=float, default=7)
     p = commands.add_parser("serve", help="start the web service")
     p.add_argument("--port", type=int, default=8100)
+    p.add_argument("--host", default="127.0.0.1", help="0.0.0.0 inside a container (Module 10)")
     args = parser.parse_args(argv)
     settings = Settings()
 
@@ -67,7 +68,7 @@ def main(argv: list[str] | None = None) -> int:
         print(review(evals.SqliteTraces(settings.traces_file).rows(args.days)))
     elif args.command == "serve":
         import uvicorn
-        uvicorn.run("copilot.api:app", port=args.port)
+        uvicorn.run("copilot.api:app", host=args.host, port=args.port)
     return 0
 
 

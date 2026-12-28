@@ -1,0 +1,10 @@
+# Your laptop: the images come from ./build.sh and ./cluster.sh load. A new version is one new word below.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources: [../../base]
+images:
+  - {name: meridian/backend, newTag: dev}
+  - {name: meridian/dashboard, newTag: dev}
+  - {name: meridian/copilot, newTag: dev}
+  - {name: meridian/agent, newTag: dev}
+  - {name: meridian/gateway, newTag: dev}

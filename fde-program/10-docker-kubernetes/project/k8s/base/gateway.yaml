@@ -1,0 +1,36 @@
+# The AI gateway counts money and keeps its settings on one disk: one copy. It has no Ingress, so nobody outside can reach it.
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: gateway, labels: {app: gateway}}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: gateway}}
+  strategy: {type: Recreate}
+  template:
+    metadata: {labels: {app: gateway}}
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, fsGroup: 10001, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: gateway
+          image: meridian/gateway
+          ports: [{containerPort: 8400}]
+          startupProbe: {httpGet: {path: /healthz, port: 8400}, periodSeconds: 1, failureThreshold: 60}
+          readinessProbe: {httpGet: {path: /healthz, port: 8400}, periodSeconds: 3}
+          livenessProbe: {httpGet: {path: /healthz, port: 8400}, periodSeconds: 10, timeoutSeconds: 3}
+          resources: {requests: {cpu: 50m, memory: 64Mi}, limits: {memory: 200Mi}}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          volumeMounts: [{name: data, mountPath: /data}, {name: tmp, mountPath: /tmp}]
+      volumes: [{name: tmp, emptyDir: {}}, {name: data, persistentVolumeClaim: {claimName: gateway}}]
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: gateway}
+spec: {accessModes: [ReadWriteOnce], resources: {requests: {storage: 1Gi}}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: gateway}
+spec:
+  selector: {app: gateway}
+  ports: [{port: 8400}]

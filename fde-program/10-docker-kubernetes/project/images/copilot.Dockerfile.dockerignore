@@ -1,0 +1,5 @@
+*
+!05-production-rag/project/copilot
+!05-production-rag/project/policies
+!10-docker-kubernetes/project/images/requirements
+**/__pycache__

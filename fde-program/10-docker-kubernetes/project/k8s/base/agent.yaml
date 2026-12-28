@@ -1,0 +1,43 @@
+# The agent keeps its conversations and open refunds in a file, too. One copy, one disk, the old one stops before the new one starts.
+# No refund is lost by a restart: that is what the "durable execution" of Module 6 is for.
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: agent, labels: {app: agent}}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: agent}}
+  strategy: {type: Recreate}
+  template:
+    metadata: {labels: {app: agent}}
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, fsGroup: 10001, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: agent
+          image: meridian/agent
+          ports: [{containerPort: 8200}]
+          envFrom: [{configMapRef: {name: settings}}]
+          env:
+            - {name: MERIDIAN_JWT_SECRET, valueFrom: {secretKeyRef: {name: meridian, key: JWT_SECRET}}}
+            - {name: MERIDIAN_DEMO_PASSWORD, valueFrom: {secretKeyRef: {name: meridian, key: DEMO_PASSWORD}}}
+            - {name: SWIFTSHIP_KEY, valueFrom: {secretKeyRef: {name: meridian, key: SWIFTSHIP_KEY}}}
+            - {name: DESKPOINT_SECRET, valueFrom: {secretKeyRef: {name: meridian, key: DESKPOINT_SECRET}}}
+          startupProbe: {httpGet: {path: /agent/health, port: 8200}, periodSeconds: 1, failureThreshold: 60}
+          readinessProbe: {httpGet: {path: /agent/health, port: 8200}, periodSeconds: 3}
+          livenessProbe: {httpGet: {path: /agent/health, port: 8200}, periodSeconds: 10, timeoutSeconds: 3}
+          resources: {requests: {cpu: 50m, memory: 96Mi}, limits: {memory: 300Mi}}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          volumeMounts: [{name: data, mountPath: /data}, {name: tmp, mountPath: /tmp}]
+      volumes: [{name: tmp, emptyDir: {}}, {name: data, persistentVolumeClaim: {claimName: agent}}]
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: agent}
+spec: {accessModes: [ReadWriteOnce], resources: {requests: {storage: 1Gi}}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: agent}
+spec:
+  selector: {app: agent}
+  ports: [{port: 8200}]

@@ -1,0 +1,158 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  FDE Module 10 lab. Kubernetes (k3s) on one server, with the whole of Meridian in it. No inbound port is open: you reach it
+  through Session Manager. The server switches itself off after some hours, so a forgotten lab does not eat your credits.
+
+Parameters:
+  RepoUrl:
+    Type: String
+    Description: Your own copy of this program on GitHub, for example https://github.com/YOUR-NAME/YOUR-REPO.git
+    AllowedPattern: https://.+\.git
+  Branch: {Type: String, Default: main}
+  InstanceType:
+    Type: String
+    Default: m7i-flex.large
+    AllowedValues: [m7i-flex.large, c7i-flex.large, t3.medium]
+    Description: The first two work on the Free plan. t3.medium is for accounts from before July 2025, it costs about 4 cents an hour there.
+  HoursUntilOff: {Type: Number, Default: 4, MinValue: 1, MaxValue: 24, Description: The server stops itself after this many hours}
+  K3sVersion: {Type: String, Default: v1.37.4+k3s1}
+  Ami:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id
+
+Resources:
+  Vpc:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.60.0.0/24
+      EnableDnsHostnames: true
+      Tags: [{Key: Name, Value: meridian-k3s-lab}]
+  Gateway: {Type: AWS::EC2::InternetGateway}
+  GatewayLink:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties: {VpcId: !Ref Vpc, InternetGatewayId: !Ref Gateway}
+  Subnet:
+    Type: AWS::EC2::Subnet
+    Properties: {VpcId: !Ref Vpc, CidrBlock: 10.60.0.0/26, MapPublicIpOnLaunch: true}
+  Routes:
+    Type: AWS::EC2::RouteTable
+    Properties: {VpcId: !Ref Vpc}
+  WayOut:
+    Type: AWS::EC2::Route
+    DependsOn: GatewayLink
+    Properties: {RouteTableId: !Ref Routes, DestinationCidrBlock: 0.0.0.0/0, GatewayId: !Ref Gateway}
+  SubnetRoutes:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: {SubnetId: !Ref Subnet, RouteTableId: !Ref Routes}
+
+  Firewall:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      VpcId: !Ref Vpc
+      GroupDescription: Meridian k3s - nobody can connect from the internet
+      SecurityGroupEgress:
+        - {IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0, Description: "AWS APIs, GitHub, Docker Hub, PyPI, npm"}
+        - {IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: 0.0.0.0/0, Description: Ubuntu package mirror}
+
+  ServerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{Effect: Allow, Principal: {Service: ec2.amazonaws.com}, Action: "sts:AssumeRole"}]
+      ManagedPolicyArns: [!Sub "arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore"]
+      Policies:
+        - PolicyName: secrets
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [ssm:GetParameter, ssm:PutParameter]
+                Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/meridian/*"
+  ServerProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties: {Roles: [!Ref ServerRole]}
+
+  Server:
+    Type: AWS::EC2::Instance
+    DependsOn: [WayOut, SubnetRoutes]
+    Properties:
+      SubnetId: !Ref Subnet
+      ImageId: !Ref Ami
+      InstanceType: !Ref InstanceType
+      IamInstanceProfile: !Ref ServerProfile
+      SecurityGroupIds: [!GetAtt Firewall.GroupId]
+      # HttpPutResponseHopLimit 1: a container is one step further away than the server, so it cannot ask for the server's AWS rights
+      MetadataOptions: {HttpTokens: required, HttpEndpoint: enabled, HttpPutResponseHopLimit: 1}
+      InstanceInitiatedShutdownBehavior: stop
+      BlockDeviceMappings:
+        - DeviceName: /dev/sda1
+          Ebs: {VolumeSize: 24, VolumeType: gp3, Encrypted: true, DeleteOnTermination: true}
+      Tags: [{Key: Name, Value: meridian-k3s}]
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          set -euxo pipefail
+          export DEBIAN_FRONTEND=noninteractive HOME=/root
+          cat > /etc/systemd/system/off-later.service <<EOF
+          [Unit]
+          Description=Switch this server off after ${HoursUntilOff} hours
+          [Service]
+          Type=oneshot
+          ExecStart=/usr/sbin/shutdown -h +$((${HoursUntilOff} * 60))
+          [Install]
+          WantedBy=multi-user.target
+          EOF
+          systemctl enable --now off-later
+
+          apt-get update
+          apt-get install -y git curl docker.io docker-buildx python3-boto3
+          git clone --depth 1 --branch "${Branch}" "${RepoUrl}" /srv/code
+          cd "$(dirname "$(find /srv/code -path '*10-docker-kubernetes/project/cluster.sh')")"
+
+          # The secrets are made once and kept in Parameter Store (free). A new server finds the old ones again.
+          cat > /root/make_secrets.py <<EOF
+          import secrets, boto3
+          ssm = boto3.client("ssm", region_name="${AWS::Region}")
+          for key, name, size in [("POSTGRES_PASSWORD", "postgres-password", 16), ("JWT_SECRET", "jwt-secret", 32), ("WEBHOOK_SECRET", "webhook-secret", 32),
+                                  ("DEMO_PASSWORD", "demo-password", 8), ("SWIFTSHIP_KEY", "swiftship-key", 16), ("DESKPOINT_SECRET", "deskpoint-secret", 16)]:
+              try:
+                  ssm.put_parameter(Name="/meridian/" + name, Value=secrets.token_hex(size), Type="SecureString")
+              except ssm.exceptions.ParameterAlreadyExists:
+                  pass
+              print(key + "=" + ssm.get_parameter(Name="/meridian/" + name, WithDecryption=True)["Parameter"]["Value"])
+          EOF
+          (umask 077; python3 /root/make_secrets.py > .env)
+
+          # Two things at the same time: build our images, and install Kubernetes. The installer comes from the exact version we want, not from "latest".
+          ./build.sh > /var/log/meridian-build.log 2>&1 & build=$!
+          version='${K3sVersion}'
+          curl -sSfL --retry 5 -o /root/install-k3s.sh "https://raw.githubusercontent.com/k3s-io/k3s/$(sed 's/+/%2B/' <<<"$version")/install.sh"
+          INSTALL_K3S_VERSION="$version" bash /root/install-k3s.sh server --write-kubeconfig-mode 600 --secrets-encryption
+          wait $build
+          docker save $(docker image ls --format '{{.Repository}}:{{.Tag}}' 'meridian/*') | k3s ctr images import -
+          systemctl disable --now docker.socket docker containerd           # it has done its work, and k3s brings its own
+
+          export MERIDIAN_KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+          for i in $(seq 60); do k3s kubectl get node "$(hostname)" && break; sleep 2; done
+          (umask 077; ./cluster.sh deploy > /var/log/meridian-deploy.log 2>&1)    # its last line shows the password, so only root may read this log
+          echo 'export KUBECONFIG=/etc/rancher/k3s/k3s.yaml MERIDIAN_KUBECONFIG=/etc/rancher/k3s/k3s.yaml URL=http://127.0.0.1' > /etc/profile.d/meridian.sh
+          touch /var/log/meridian-ready
+
+Outputs:
+  InstanceId: {Value: !Ref Server}
+  OpenAShell:
+    Description: Then type "sudo -i", and kubectl works
+    Value: !Sub aws ssm start-session --region ${AWS::Region} --target ${Server}
+  OpenTheTunnel:
+    Description: Keep it open, and open http://localhost:8088
+    Value: !Sub >-
+      aws ssm start-session --region ${AWS::Region} --target ${Server}
+      --document-name AWS-StartPortForwardingSession --parameters portNumber=80,localPortNumber=8088
+  ReadThePassword:
+    Value: !Sub >-
+      aws ssm get-parameter --region ${AWS::Region} --name /meridian/demo-password --with-decryption
+      --query Parameter.Value --output text
+  StartItAgain:
+    Description: After it switched itself off
+    Value: !Sub aws ec2 start-instances --region ${AWS::Region} --instance-ids ${Server}

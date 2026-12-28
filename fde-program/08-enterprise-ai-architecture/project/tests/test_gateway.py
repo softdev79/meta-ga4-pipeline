@@ -218,3 +218,31 @@ def test_command_line(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("GATEWAY_DATA", str(tmp_path / "g.db"))
     assert main(["report"]) == 0 and "Nothing was used yet" in capsys.readouterr().out
     assert main(["promote", "copilot"]) == 1 and "no candidate" in capsys.readouterr().out
+
+
+def test_practice_traffic_can_go_through_the_running_service(gateway):
+    """Then the numbers of the service itself change, and Grafana (Module 10) shows them."""
+    import socket
+    import threading
+    import time
+
+    import uvicorn
+
+    from gateway.traffic import Remote, play
+
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    server = uvicorn.Server(uvicorn.Config(create_app(gateway), port=port, log_level="error"))
+    thread = threading.Thread(target=server.run)
+    thread.start()
+    try:
+        while not server.started:
+            time.sleep(0.02)
+        seen = play(Remote(f"http://127.0.0.1:{port}"), seconds=1.5)
+    finally:
+        server.should_exit = True
+        thread.join()
+    assert seen["cached"] and seen["answered"]
+    counted = sum(sample.value for metric in gateway.calls.collect() for sample in metric.samples if sample.name.endswith("_total"))
+    assert counted == sum(seen.values())

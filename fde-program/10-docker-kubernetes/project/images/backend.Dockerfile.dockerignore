@@ -1,0 +1,5 @@
+*
+!03-platform-backend/project/app
+!01-fde-launchpad/project/legacy-db/meridian_data.py
+!10-docker-kubernetes/project/images/requirements
+**/__pycache__

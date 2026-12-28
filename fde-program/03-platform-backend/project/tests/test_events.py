@@ -76,6 +76,42 @@ def test_a_crash_after_sending_means_sent_twice_never_lost(app):
     assert relay.deliver_waiting() == []
 
 
+class Bus:
+    def publish(self, messages):
+        pass
+
+
+def test_every_copy_of_the_server_tells_its_own_dashboards(app):
+    """Two copies share one database. Only one of them delivers an event, but the dashboards of both must hear about it, once."""
+    db = app.state.db
+    db.create_tables()
+    copies = [Relay(db, Bus(), hub=None, seconds=0) for _ in range(2)]
+    with db.begin() as s:
+        emit(s, "order.placed", "long ago", 1)
+    copies[0].deliver_waiting()
+    assert [c.news() for c in copies] == [[], []], "a new server does not repeat old news"
+    with db.begin() as s:
+        wanted = {emit(s, "order.placed", "test", n).order_id for n in (2, 3)}
+    assert len(copies[0].deliver_waiting()) == 2 and copies[1].deliver_waiting() == []
+    assert [{m["order_id"] for m in c.news()} for c in copies] == [wanted, wanted]
+    assert [c.news() for c in copies] == [[], []]
+
+
+def test_an_event_that_was_saved_late_is_not_forgotten(app):
+    db = app.state.db
+    db.create_tables()
+    copy = Relay(db, Bus(), hub=None, seconds=0)
+    copy.news()
+    with db.begin() as s:
+        s.add(Event(id=501, type="order.placed", data={}, actor="fast"))
+    copy.deliver_waiting()
+    assert [m["id"] for m in copy.news()] == [501]
+    with db.begin() as s:
+        s.add(Event(id=500, type="order.placed", data={}, actor="slow"))
+    copy.deliver_waiting()
+    assert [m["id"] for m in copy.news()] == [500]
+
+
 @mock_aws
 def test_events_travel_through_sqs_to_the_worker(app, item, monkeypatch):
     monkeypatch.setenv("AWS_ACCESS_KEY_ID", "test")

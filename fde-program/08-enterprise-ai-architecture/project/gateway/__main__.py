@@ -72,6 +72,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--break", dest="broken")
     p.add_argument("--seconds", type=float, default=15)
     p.add_argument("--feature")
+    p.add_argument("--url", help="for traffic: send it to the running service, for example http://127.0.0.1:8400")
+    p.add_argument("--host", default="127.0.0.1", help="for serve: 0.0.0.0 inside a container (Module 10). There, network rules decide who may call")
     a = p.parse_args(argv)
     events = lambda line: print(f"  event: {line['kind']} {line['feature']} {line.get('model', '')} {line.get('why', '')}") if line["kind"] != "model_call" else None
     store = open_store()
@@ -81,7 +83,7 @@ def main(argv: list[str] | None = None) -> int:
             import uvicorn
 
             from .api import create_app
-            uvicorn.run(create_app(Gateway(gateway.registry, store)), port=8400, access_log=False)
+            uvicorn.run(create_app(Gateway(gateway.registry, store)), host=a.host, port=8400, access_log=False)
         elif a.command == "status":
             print(status(gateway.registry, store))
         elif a.command == "eval":
@@ -113,8 +115,8 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def play_and_count(gateway: Gateway, a):
-    from .traffic import play
-    return play(gateway, a.seconds, broken=a.broken, only=a.feature)
+    from .traffic import Remote, play
+    return play(Remote(a.url) if a.url else gateway, a.seconds, broken=a.broken, only=a.feature)
 
 
 if __name__ == "__main__":

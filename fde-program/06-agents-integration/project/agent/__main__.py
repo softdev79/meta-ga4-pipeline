@@ -30,6 +30,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--as", dest="user", default="sofia", choices=["sofia", "priya", "arjun"])
     p.add_argument("--sandbox", action="store_true")
     p.add_argument("--http", action="store_true")
+    p.add_argument("--host", default="127.0.0.1", help="for serve: 0.0.0.0 inside a container (Module 10)")
     a = p.parse_args(argv)
     settings = Settings()
 
@@ -94,7 +95,7 @@ def main(argv: list[str] | None = None) -> int:
         import uvicorn
 
         from .api import create_app
-        uvicorn.run(create_app(agent), port=8200)
+        uvicorn.run(create_app(agent), host=a.host, port=8200)
     return 0
 
 

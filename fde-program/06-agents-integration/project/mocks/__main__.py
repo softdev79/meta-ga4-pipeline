@@ -1,4 +1,7 @@
-"""python -m mocks      starts both partners on port 8300. MOCK_TROUBLE=0.3 python -m mocks     makes 30% of the calls fail."""
+"""python -m mocks      starts both partners on port 8300. MOCK_TROUBLE=0.3 python -m mocks     makes 30% of the calls fail.
+Inside a container (Module 10):   python -m mocks 0.0.0.0"""
+import sys
+
 from agent.calling import Caller, PartnerSaidNo
 from agent.config import Settings
 from agent.partners import Backend
@@ -18,4 +21,4 @@ def find_order(order_id: int):
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(create(find_order), port=8300, log_level="warning")
+    uvicorn.run(create(find_order), host=sys.argv[1] if len(sys.argv) > 1 else "127.0.0.1", port=8300, log_level="warning")

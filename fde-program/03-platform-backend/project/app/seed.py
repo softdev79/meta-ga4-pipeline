@@ -3,6 +3,7 @@
     python -m app.seed                        # invented data from Module 1's generator
     python -m app.seed --landing landing.db   # the data your own Module 2 pipeline produced
     python -m app.seed --small                # 50 customers, 200 orders: fast, for tests and small servers
+    python -m app.seed --if-empty             # do nothing when the database already has data (Module 10 starts it at every release)
 """
 from __future__ import annotations
 
@@ -107,6 +108,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--landing")
     parser.add_argument("--small", action="store_true")
+    parser.add_argument("--if-empty", action="store_true")
     args = parser.parse_args()
     settings = Settings()
     password = os.getenv("MERIDIAN_DEMO_PASSWORD", "meridian-demo")
@@ -114,6 +116,9 @@ def main() -> None:
         raise SystemExit("Set MERIDIAN_DEMO_PASSWORD to something private before seeding a server.")
     db = Database(settings.database_url)
     db.create_tables()
+    with db.read() as s:
+        if args.if_empty and s.scalar(select(func.count()).select_from(User)):
+            return print("The database already has data. Nothing to do.")
     counts = seed(db, from_landing(args.landing) if args.landing else from_generator(args.small), password)
     for name, count in counts.items():
         print(f"  {name:<10} {count:>7,}")

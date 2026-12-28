@@ -1,0 +1,29 @@
+# Runs once per release: makes the tables, and fills them when they are empty.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: prepare
+  annotations: {kustomize.toolkit.fluxcd.io/force: enabled}    # for GitOps: a Job cannot be changed, so make a new one
+spec:
+  backoffLimit: 10                                             # the database may need a moment. Try again
+  template:
+    metadata: {labels: {app: prepare}}
+    spec:
+      restartPolicy: OnFailure
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: prepare
+          image: meridian/backend
+          command: [python, -m, app.seed, --if-empty]
+          envFrom: [{configMapRef: {name: settings}}]
+          env:
+            - {name: POSTGRES_PASSWORD, valueFrom: {secretKeyRef: {name: meridian, key: POSTGRES_PASSWORD}}}
+            - {name: MERIDIAN_DATABASE_URL, value: "postgresql+psycopg://meridian:$(POSTGRES_PASSWORD)@db/meridian"}
+            - {name: MERIDIAN_JWT_SECRET, valueFrom: {secretKeyRef: {name: meridian, key: JWT_SECRET}}}
+            - {name: MERIDIAN_WEBHOOK_SECRET, valueFrom: {secretKeyRef: {name: meridian, key: WEBHOOK_SECRET}}}
+            - {name: MERIDIAN_DEMO_PASSWORD, valueFrom: {secretKeyRef: {name: meridian, key: DEMO_PASSWORD}}}
+          resources: {requests: {cpu: 100m, memory: 160Mi}, limits: {memory: 320Mi}}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          volumeMounts: [{name: tmp, mountPath: /tmp}]
+      volumes: [{name: tmp, emptyDir: {}}]

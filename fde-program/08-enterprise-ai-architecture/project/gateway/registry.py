@@ -19,7 +19,8 @@ class Registry:
     """The settings live in features.json, not in the code. So a rollback takes a second and needs no new release."""
 
     def __init__(self, models: Path | None = None, features: Path | None = None, scores=lambda model: None) -> None:
-        self.models_file, self.features_file = models or PROJECT / "models.json", features or PROJECT / "features.json"
+        self.models_file = models or PROJECT / "models.json"
+        self.features_file = features or Path(os.environ.get("GATEWAY_FEATURES_FILE", PROJECT / "features.json"))
         self.models = json.loads(self.models_file.read_text(encoding="utf-8"))
         self.scores, self.lock, self.stamp, self._features = scores, threading.RLock(), None, {}
         for name, f in self.features.items():

@@ -55,7 +55,10 @@ class Database:
 
     def create_tables(self) -> None:
         from . import models  # noqa: F401  (importing registers the tables)
-        Base.metadata.create_all(self.engine)
+        with self.engine.begin() as con:
+            if not self.is_sqlite:  # several copies of this server may start at the same moment: one after the other, please
+                con.exec_driver_sql("SELECT pg_advisory_xact_lock(20260101)")
+            Base.metadata.create_all(con)
 
     def _teach_sqlite_manners(self) -> None:
         @event.listens_for(self.engine, "connect")

@@ -1,0 +1,10 @@
+# Any cluster that cannot see your laptop: the images come from GitHub's registry. The workflow in ci/ writes the newest version into this file.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources: [../../base]
+images:
+  - {name: meridian/backend, newName: ghcr.io/YOUR-NAME/meridian/backend, newTag: none-yet}
+  - {name: meridian/dashboard, newName: ghcr.io/YOUR-NAME/meridian/dashboard, newTag: none-yet}
+  - {name: meridian/copilot, newName: ghcr.io/YOUR-NAME/meridian/copilot, newTag: none-yet}
+  - {name: meridian/agent, newName: ghcr.io/YOUR-NAME/meridian/agent, newTag: none-yet}
+  - {name: meridian/gateway, newName: ghcr.io/YOUR-NAME/meridian/gateway, newTag: none-yet}
