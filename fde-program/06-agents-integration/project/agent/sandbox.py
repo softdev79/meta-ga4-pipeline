@@ -72,6 +72,7 @@ class SandboxPolicies:
 def create(settings: Settings | None = None, brain=None, trouble: float = 0, store=None, saver=None) -> Agent:
     """The real partner clients talk to the real mock partners, only without a network in between."""
     from fastapi.testclient import TestClient
+
     from mocks.app import create as partners
     settings, backend = settings or Settings(), SandboxBackend()
     web = TestClient(partners(backend.orders.get, trouble))

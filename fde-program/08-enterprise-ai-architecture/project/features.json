@@ -1,0 +1,8 @@
+{
+  "copilot": {"owner": "Sofia Khan", "active": "mini-1", "candidate": null, "share": 0, "fallback": ["large-1"], "cache_seconds": 300,
+              "budget_usd_per_day": 2.0, "over_budget": "stop", "requests_per_minute": 600, "max_output_tokens": 400},
+  "agent": {"owner": "Sofia Khan", "active": "large-1", "candidate": null, "share": 0, "fallback": ["mini-1"], "cache_seconds": 0,
+            "budget_usd_per_day": 5.0, "over_budget": "mini-1", "requests_per_minute": 300, "max_output_tokens": 800},
+  "summaries": {"owner": "Arjun Mehta", "active": "mini-1", "candidate": null, "share": 0, "fallback": [], "cache_seconds": 3600,
+                "budget_usd_per_day": 0.5, "over_budget": "stop", "requests_per_minute": 60, "max_output_tokens": 200}
+}

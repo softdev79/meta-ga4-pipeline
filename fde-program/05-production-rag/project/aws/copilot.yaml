@@ -10,9 +10,11 @@ Parameters:
   JwtParameter: {Type: String, Default: /meridian/jwt-secret, Description: Made by the Module 3 server. The copilot checks the same login tokens.}
   DailyLimitUsd: {Type: Number, Default: 0.5, Description: An alarm rings when the answers of one day cost more than this}
   AlertEmail: {Type: String, Default: "", Description: Optional. Where the alarms go.}
+  GatewayUrl: {Type: String, Default: "", Description: "Optional, from Module 8. All model calls go to this gateway; then ChatModel is the name of the feature: copilot"}
 
 Conditions:
   HasEmail: !Not [!Equals [!Ref AlertEmail, ""]]
+  HasGateway: !Not [!Equals [!Ref GatewayUrl, ""]]
 
 Resources:
   PolicyFiles:
@@ -71,11 +73,14 @@ Resources:
               - Effect: Allow
                 Action: ["s3vectors:QueryVectors", "s3vectors:GetVectors", "s3vectors:ListVectors", "s3vectors:PutVectors", "s3vectors:DeleteVectors"]
                 Resource: !GetAtt Clauses.IndexArn
-              - Effect: Allow
-                Action: "bedrock:InvokeModel"                     # also covers the Converse API
-                Resource:
-                  - !Sub "arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/${ChatModel}"
-                  - !Sub "arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/${EmbedModel}"
+              - !If
+                - HasGateway                                      # then the copilot itself has no right to use a model any more
+                - {Effect: Allow, Action: "ssm:GetParameter", Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/meridian/gateway/keys/${ChatModel}"}
+                - Effect: Allow
+                  Action: "bedrock:InvokeModel"                   # also covers the Converse API
+                  Resource:
+                    - !Sub "arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/${ChatModel}"
+                    - !Sub "arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/${EmbedModel}"
               - {Effect: Allow, Action: "ssm:GetParameter", Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${JwtParameter}"}
   Copilot:
     Type: AWS::Lambda::Function
@@ -96,6 +101,8 @@ Resources:
           COPILOT_VECTOR_INDEX: !GetAtt Clauses.IndexArn
           POLICY_BUCKET: !Sub "meridian-policies-${AWS::AccountId}-${AWS::Region}"
           JWT_PARAMETER: !Ref JwtParameter
+          AWS_ENDPOINT_URL_BEDROCK_RUNTIME: !If [HasGateway, !Ref GatewayUrl, !Ref "AWS::NoValue"]
+          GATEWAY_KEY_PARAMETER: !If [HasGateway, !Sub "/meridian/gateway/keys/${ChatModel}", !Ref "AWS::NoValue"]
       Code:
         ZipFile: |
           def handler(event, context):   # a placeholder; aws/deploy.sh uploads the real code right after this stack exists

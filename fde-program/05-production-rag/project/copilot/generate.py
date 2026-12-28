@@ -73,7 +73,7 @@ class BedrockWriter:
         limits: dict = {"maxTokens": 400}
         if not self.name.startswith("anthropic."):  # the newest Claude models do not accept a temperature
             limits["temperature"] = 0
-        answer = self.client.converse(modelId=self.name, system=[{"text": PROMPT}], inferenceConfig=limits,
+        answer = self.client.converse(modelId=self.name, system=[{"text": PROMPT}], inferenceConfig=limits, requestMetadata={"prompt": PROMPT_VERSION},
                                       messages=[{"role": "user", "content": [{"text": user_message(question, hits)}]}])
         text = "".join(block.get("text", "") for block in answer["output"]["message"]["content"])
         used_in, used_out = answer["usage"]["inputTokens"], answer["usage"]["outputTokens"]

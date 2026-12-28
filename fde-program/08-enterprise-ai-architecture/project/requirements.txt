@@ -1,0 +1,13 @@
+# The gateway
+fastapi~=0.170
+uvicorn~=0.58
+prometheus-client~=0.24
+boto3~=1.45
+# The vector search lab
+numpy~=2.6
+faiss-cpu~=1.16
+# Tests
+mangum~=0.22
+httpx2~=2.18
+pytest~=9.2
+moto[awslambda,dynamodb,ssm]~=5.2

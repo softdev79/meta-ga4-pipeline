@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI fleet - Meridian</title>
+<style>
+  :root { font-family: Calibri, "Segoe UI", system-ui, sans-serif; color: #12263a; background: #f4f7f5; }
+  body { max-width: 1080px; margin: 0 auto; padding: 28px 20px 60px; }
+  h1 { font-size: 30px; margin: 0 0 4px; } h2 { font-size: 19px; margin: 34px 0 10px; } p { color: #5b6b7a; margin: 0; }
+  .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px; }
+  article { background: #fff; border-radius: 12px; padding: 18px 20px; box-shadow: 0 1px 3px #12263a1f; }
+  article h3 { margin: 0; font-size: 18px; } article p { font-size: 14px; margin: 2px 0 12px; }
+  .share { display: flex; height: 26px; border-radius: 6px; overflow: hidden; font-size: 13px; color: #fff; gap: 2px; }
+  .share div { display: grid; place-items: center; min-width: 74px; padding: 0 6px; background: #0b5d45; } .share .new { background: #b34a0c; }
+  .bar { height: 8px; border-radius: 4px; background: #e3f1eb; margin: 14px 0 4px; overflow: hidden; } .bar i { display: block; height: 100%; background: #0b5d45; } .bar i.high { background: #b34a0c; }
+  table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 1px 3px #12263a1f; font-size: 15px; }
+  th, td { padding: 9px 14px; text-align: right; } th { background: #e3f1eb; font-weight: 600; } th:first-child, td:first-child, .left { text-align: left; } tr + tr td { border-top: 1px solid #e8eeeb; }
+  #usage :is(td, th):nth-child(2) { text-align: left; }
+  small { color: #5b6b7a; }
+</style>
+<h1>AI fleet</h1>
+<p>Which feature uses which model, how good the model was in the exam, and what it costs. Refreshes every 3 seconds.</p>
+<h2>Features</h2><div class="features" id="features"></div>
+<h2>Models</h2><table id="models"></table>
+<h2>Usage</h2><table id="usage"></table>
+<script>
+const el = (tag, text = "", cls = "") => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e };
+const row = (cells, tag = "td") => { const r = el("tr"); r.append(...cells.map(c => el(tag, c))); return r };
+const percent = x => x == null ? "no exam yet" : Math.round(x * 100) + "%";
+async function draw() {
+  const { features, models, usage } = await (await fetch("/fleet")).json();
+  document.getElementById("features").replaceChildren(...Object.entries(features).map(([name, f]) => {
+    const card = el("article"), share = el("div", "", "share"), old = el("div", f.active), used = Math.min(1, f.spent_today / f.budget_usd_per_day);
+    old.style.flex = 100 - f.share; share.append(old);
+    if (f.candidate) { const fresh = el("div", `${f.candidate} ${f.share}%`, "new"); fresh.style.flex = f.share; share.append(fresh) }
+    const bar = el("div", "", "bar"), fill = el("i", "", used > 0.8 ? "high" : ""); fill.style.width = used * 100 + "%"; bar.append(fill);
+    card.append(el("h3", name), el("p", `Owner: ${f.owner}. Plan B: ${f.fallback.join(", ") || "none"}`), share, bar,
+                el("small", `$${f.spent_today.toFixed(4)} of $${f.budget_usd_per_day} for today`));
+    return card;
+  }));
+  document.getElementById("models").replaceChildren(row(["Model", "Exam", "USD per 1M tokens in", "out", "State"], "th"),
+    ...Object.entries(models).map(([name, m]) => row([name, percent(m.exam), m.usd_in, m.usd_out, m.resting ? "resting after errors" : "ready"])));
+  document.getElementById("usage").replaceChildren(row(["Feature", "Model", "Answers", "From cache", "Plan B", "Tokens in", "Tokens out", "USD", "Average ms"], "th"),
+    ...usage.map(u => row([u.feature, u.model, u.answers, percent(u.from_cache / u.answers), u.saves, u.tokens_in, u.tokens_out, u.usd.toFixed(4), Math.round(u.seconds / u.answers * 1000)])));
+}
+draw(); setInterval(draw, 3000);
+</script>
+</html>

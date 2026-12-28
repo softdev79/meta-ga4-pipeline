@@ -11,7 +11,7 @@ import pytest
 from botocore.stub import ANY, Stubber
 
 from copilot.embed import BedrockEmbedder, OfflineEmbedder, OllamaEmbedder
-from copilot.generate import BedrockWriter, OllamaWriter
+from copilot.generate import PROMPT_VERSION, BedrockWriter, OllamaWriter
 from copilot.managed import S3VectorsIndex
 
 moto = pytest.importorskip("moto")
@@ -36,7 +36,7 @@ def test_bedrock_writer(copilot, settings):
     hits = copilot.find("How long can shoes be returned?", "support")
     with Stubber(client) as stub:
         stub.add_response("converse", converse_answer("Within 30 days after delivery [returns 1.1]."),
-                          {"modelId": "amazon.nova-micro-v1:0", "system": ANY, "messages": ANY, "inferenceConfig": {"maxTokens": 400, "temperature": 0}})
+                          {"modelId": "amazon.nova-micro-v1:0", "system": ANY, "messages": ANY, "inferenceConfig": {"maxTokens": 400, "temperature": 0}, "requestMetadata": {"prompt": PROMPT_VERSION}})
         draft = BedrockWriter(settings, client).write("How long can shoes be returned?", hits)
     assert draft.text == "Within 30 days after delivery." and draft.sources == ["returns 1.1"]
     assert draft.cost == pytest.approx((800 * 0.035 + 25 * 0.14) / 1e6)

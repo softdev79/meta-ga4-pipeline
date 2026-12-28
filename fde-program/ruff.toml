@@ -7,4 +7,7 @@ select = ["E", "F", "W", "B", "I"]
 ignore = ["E731", "E501", "B905", "B008"]  # B008 is how FastAPI's Depends() works
 
 [lint.isort]
-known-first-party = ["app", "meridian_ingest", "meridian_data", "copilot", "agent", "handler", "conftest", "doctor", "leftovers"]
+known-first-party = ["app", "meridian_ingest", "meridian_data", "copilot", "agent", "handler", "conftest", "doctor", "leftovers", "mocks", "scale", "rehearsal", "burst", "gateway", "serving", "vectors"]
+
+[lint.per-file-ignores]
+"**/tests/conftest.py" = ["E402"]  # a conftest sets the environment first and imports the project after that

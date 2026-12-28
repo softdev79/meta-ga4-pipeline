@@ -19,6 +19,8 @@ from copilot.traces import LogTraces
 
 FOLDER = Path("/tmp/policies")
 os.environ["COPILOT_POLICIES"] = str(FOLDER)
+if name := os.environ.get("GATEWAY_KEY_PARAMETER"):  # Module 8: boto3 sends this key to the gateway instead of signing for Bedrock
+    os.environ["AWS_BEARER_TOKEN_BEDROCK"] = boto3.client("ssm").get_parameter(Name=name, WithDecryption=True)["Parameter"]["Value"]
 _copilot = None  # kept between calls while this copy of the function stays warm
 _secret = None
 
