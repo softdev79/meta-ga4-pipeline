@@ -1,0 +1,8 @@
+# The simulations in scale/ need nothing. The rehearsal needs:
+fastapi~=0.170
+uvicorn~=0.58
+httpx2~=2.18
+# Only for the AWS lab and the tests
+boto3~=1.45
+pytest~=9.2
+moto[dynamodb,sqs]~=5.2

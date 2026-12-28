@@ -1,0 +1,137 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  FDE Module 7 lab. Orders arrive in a wave, wait in an SQS queue, and a Lambda function saves them at a speed that you choose.
+  Everything stays inside the always-free limits.
+
+Parameters:
+  Workers: {Type: Number, Default: 2, MinValue: 2, MaxValue: 10, Description: "How many copies of the worker may run at the same time. This is the speed limit that protects what comes behind."}
+  WorkSeconds: {Type: Number, Default: 0.2, Description: How long the work for one order takes. We only pretend. In real life this would be the payment partner.}
+  AlertEmail: {Type: String, Default: "", Description: Optional. Where the alarms go.}
+
+Conditions:
+  HasEmail: !Not [!Equals [!Ref AlertEmail, ""]]
+
+Resources:
+  Inbox:
+    Type: AWS::SQS::Queue
+    Properties:
+      VisibilityTimeout: 120            # a message that a worker took is hidden this long. AWS advises 6 times the function timeout.
+      MessageRetentionPeriod: 345600    # 4 days: enough time to repair something over a long weekend
+      SqsManagedSseEnabled: true
+      RedrivePolicy: {deadLetterTargetArn: !GetAtt Failed.Arn, maxReceiveCount: 3}
+  Failed:   # the "dead-letter queue": orders that failed three times wait here for a person, and do not block the others
+    Type: AWS::SQS::Queue
+    Properties: {MessageRetentionPeriod: 1209600, SqsManagedSseEnabled: true}
+
+  Orders:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      AttributeDefinitions: [{AttributeName: ticket, AttributeType: S}]
+      KeySchema: [{AttributeName: ticket, KeyType: HASH}]
+      ProvisionedThroughput: {ReadCapacityUnits: 5, WriteCapacityUnits: 10}   # 25 of each are always free, for the whole account
+
+  Logs:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: !Sub "/aws/lambda/${AWS::StackName}-worker", RetentionInDays: 7}
+  Role:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: "sts:AssumeRole"}]
+      Policies:
+        - PolicyName: only-what-the-worker-needs
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - {Effect: Allow, Action: ["logs:CreateLogStream", "logs:PutLogEvents"], Resource: !GetAtt Logs.Arn}
+              - {Effect: Allow, Action: ["sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:GetQueueAttributes"], Resource: !GetAtt Inbox.Arn}
+              - {Effect: Allow, Action: "dynamodb:PutItem", Resource: !GetAtt Orders.Arn}
+  Worker:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub "${AWS::StackName}-worker"
+      Runtime: python3.13
+      Architectures: [arm64]
+      Handler: index.handler
+      Timeout: 20
+      MemorySize: 128
+      Role: !GetAtt Role.Arn
+      LoggingConfig: {LogGroup: !Ref Logs}
+      Environment: {Variables: {TABLE: !Ref Orders, WORK_SECONDS: !Ref WorkSeconds}}
+      Code:
+        ZipFile: |
+          import json, os, time
+          import boto3
+
+          table = boto3.resource("dynamodb").Table(os.environ["TABLE"])
+          duplicate = table.meta.client.exceptions.ConditionalCheckFailedException
+
+
+          def save(body):
+              order = json.loads(body)
+              if order["total_paise"] <= 0:
+                  raise ValueError("the total must be larger than zero")
+              time.sleep(float(os.environ["WORK_SECONDS"]))   # the payment partner takes its time
+              try:
+                  table.put_item(Item={"ticket": order["ticket"], "total_paise": order["total_paise"], "saved_at": int(time.time())},
+                                 ConditionExpression="attribute_not_exists(ticket)")
+              except duplicate:
+                  print("already saved", order["ticket"])      # SQS may give us a message twice. That must not become two orders.
+
+
+          def handler(event, context):
+              failed = []
+              for record in event["Records"]:
+                  try:
+                      save(record["body"])
+                  except Exception as error:
+                      print("failed", record["messageId"], repr(error))
+                      failed.append({"itemIdentifier": record["messageId"]})
+              return {"batchItemFailures": failed}             # only these come back, the other nine of the batch are done
+  Feed:
+    Type: AWS::Lambda::EventSourceMapping
+    Properties:
+      EventSourceArn: !GetAtt Inbox.Arn
+      FunctionName: !Ref Worker
+      BatchSize: 10
+      FunctionResponseTypes: [ReportBatchItemFailures]
+      ScalingConfig: {MaximumConcurrency: !Ref Workers}
+
+  Alerts:
+    Type: AWS::SNS::Topic
+    Condition: HasEmail
+    Properties: {Subscription: [{Protocol: email, Endpoint: !Ref AlertEmail}]}
+  WaitingTooLong:   # the age is a better alarm than the length: 10,000 orders are fine if they are done in a minute
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: The oldest order waits longer than 5 minutes. Are the workers running? Do we need more of them?
+      Namespace: AWS/SQS
+      MetricName: ApproximateAgeOfOldestMessage
+      Dimensions: [{Name: QueueName, Value: !GetAtt Inbox.QueueName}]
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 1
+      Threshold: 300
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: !If [HasEmail, [!Ref Alerts], !Ref "AWS::NoValue"]
+  SomebodyMustLook:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: An order failed three times and waits for a person. See burst.py failed.
+      Namespace: AWS/SQS
+      MetricName: ApproximateNumberOfMessagesVisible
+      Dimensions: [{Name: QueueName, Value: !GetAtt Failed.QueueName}]
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 1
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: !If [HasEmail, [!Ref Alerts], !Ref "AWS::NoValue"]
+
+Outputs:
+  Inbox: {Value: !Ref Inbox}
+  Failed: {Value: !Ref Failed}
+  Table: {Value: !Ref Orders}
