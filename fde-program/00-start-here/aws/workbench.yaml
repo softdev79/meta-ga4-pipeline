@@ -71,7 +71,7 @@ Resources:
           #!/bin/bash
           state=/run/idle-minutes; idle=$(cat "$state" 2>/dev/null || echo 0)
           busy=$(awk '{print ($1 > 0.20)}' /proc/loadavg)
-          sessions=$(pgrep -c ssm-session-worker || true)
+          sessions=$(pgrep -fc '[s]sm-session-worker' || true)     # -f, because without it pgrep sees only the first 15 letters
           if [ "$busy" = 1 ] || [ "$sessions" -gt 0 ]; then echo 0 > "$state"; exit 0; fi
           idle=$((idle + 5)); echo "$idle" > "$state"
           if [ "$idle" -ge "$1" ]; then logger "idle for $idle minutes, stopping"; shutdown -h now; fi
