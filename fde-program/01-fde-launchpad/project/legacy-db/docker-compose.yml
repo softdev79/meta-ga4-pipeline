@@ -1,0 +1,16 @@
+# A real SQL Server, standing in for Meridian's MRDSQL01.
+# Needs about 2 GB of free memory. No Docker? Skip it - the SQLite file from make_legacy.py has the same data.
+services:
+  legacy:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: meridian-legacy
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer            # free for learning and testing, not for production
+      MSSQL_SA_PASSWORD: ${SA_PASSWORD:?Create a .env file with SA_PASSWORD=... (see .env.example)}
+    ports:
+      - "127.0.0.1:1433:1433"         # 127.0.0.1 = only this computer can connect. Never publish 1433 to the world.
+    volumes:
+      - legacy-data:/var/opt/mssql
+volumes:
+  legacy-data:

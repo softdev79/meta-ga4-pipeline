@@ -1,0 +1,114 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  FDE Module 1 lab. A database host with ZERO open inbound ports, reached through AWS Systems Manager Session Manager.
+  PostgreSQL stands in for SQL Server because SQL Server needs 2 GB of memory and the smallest free instance has 1 GB.
+  The network path, which is what the lab teaches, is identical.
+
+Parameters:
+  InstanceType:
+    Type: String
+    Default: t3.micro
+    AllowedValues: [t3.micro, t3.small]
+  Ami:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
+
+Resources:
+  # A small network of its own, so the lab never touches anything else in your account. All of this is free.
+  Vpc:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.20.0.0/24
+      EnableDnsHostnames: true
+      Tags: [{Key: Name, Value: meridian-legacy-lab}]
+  Gateway: {Type: AWS::EC2::InternetGateway}
+  GatewayLink:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties: {VpcId: !Ref Vpc, InternetGatewayId: !Ref Gateway}
+  Subnet:
+    Type: AWS::EC2::Subnet
+    Properties: {VpcId: !Ref Vpc, CidrBlock: 10.20.0.0/26, MapPublicIpOnLaunch: true}
+  Routes:
+    Type: AWS::EC2::RouteTable
+    Properties: {VpcId: !Ref Vpc}
+  WayOut:
+    Type: AWS::EC2::Route
+    DependsOn: GatewayLink
+    Properties: {RouteTableId: !Ref Routes, DestinationCidrBlock: 0.0.0.0/0, GatewayId: !Ref Gateway}
+  SubnetRoutes:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: {SubnetId: !Ref Subnet, RouteTableId: !Ref Routes}
+
+  # The whole point of the lab: no SecurityGroupIngress at all.
+  NoInbound:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      VpcId: !Ref Vpc
+      GroupDescription: No inbound traffic. Outbound HTTPS only, which is all Session Manager needs.
+      SecurityGroupEgress:
+        - {IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0, Description: HTTPS to AWS APIs and packages}
+
+  HostRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - {Effect: Allow, Principal: {Service: ec2.amazonaws.com}, Action: sts:AssumeRole}
+      ManagedPolicyArns:
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore
+
+  HostProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles: [!Ref HostRole]
+
+  DatabaseHost:
+    Type: AWS::EC2::Instance
+    DependsOn: [WayOut, SubnetRoutes]          # the first boot downloads PostgreSQL, so the way out must exist
+    Properties:
+      SubnetId: !Ref Subnet
+      ImageId: !Ref Ami
+      InstanceType: !Ref InstanceType
+      IamInstanceProfile: !Ref HostProfile
+      SecurityGroupIds: [!GetAtt NoInbound.GroupId]
+      MetadataOptions: {HttpTokens: required, HttpEndpoint: enabled}     # IMDSv2 only
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs: {VolumeSize: 8, VolumeType: gp3, Encrypted: true, DeleteOnTermination: true}
+      Tags:
+        - {Key: Name, Value: meridian-legacy-db}
+      UserData:
+        Fn::Base64: |
+          #!/bin/bash
+          set -euxo pipefail
+          dnf install -y postgresql16-server
+          postgresql-setup --initdb
+          systemctl enable --now postgresql
+          umask 077
+          openssl rand -hex 16 > /root/ingest-password.txt
+          sudo -u postgres psql -v ON_ERROR_STOP=1 -v pw="$(cat /root/ingest-password.txt)" <<'SQL'
+          CREATE DATABASE meridian_legacy;
+          CREATE ROLE svc_meridian_ingest LOGIN PASSWORD :'pw';
+          \connect meridian_legacy
+          CREATE TABLE cust_mst (cust_id int PRIMARY KEY, cust_nm text, email_id text, city text);
+          INSERT INTO cust_mst SELECT g, 'Customer ' || g, 'customer' || g || '@example.com', 'Pune' FROM generate_series(1, 500) g;
+          CREATE SCHEMA fde;
+          CREATE VIEW fde.v_customer AS
+            SELECT cust_id, city, left(email_id, 1) || '***@' || split_part(email_id, '@', 2) AS email_masked FROM cust_mst;
+          GRANT USAGE ON SCHEMA fde TO svc_meridian_ingest;
+          GRANT SELECT ON fde.v_customer TO svc_meridian_ingest;
+          SQL
+          # Password logins over the tunnel arrive on 127.0.0.1. PostgreSQL still listens on localhost only.
+          sed -i 's/^\(host .*127\.0\.0\.1\/32 *\)ident/\1scram-sha-256/' /var/lib/pgsql/data/pg_hba.conf
+          systemctl restart postgresql
+
+Outputs:
+  InstanceId: {Value: !Ref DatabaseHost, Description: Use this as the --target of your session}
+  OpenAShell:
+    Value: !Sub aws ssm start-session --region ${AWS::Region} --target ${DatabaseHost}
+  OpenTheTunnel:
+    Value: !Sub >-
+      aws ssm start-session --region ${AWS::Region} --target ${DatabaseHost}
+      --document-name AWS-StartPortForwardingSession
+      --parameters portNumber=5432,localPortNumber=15432

@@ -1,0 +1,91 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  FDE workbench. A Linux computer in your AWS free account with Docker, Python, Node and Git installed, for anyone
+  whose laptop is too small. No inbound ports, no SSH keys, and it switches itself off when you forget it.
+
+Parameters:
+  InstanceType:
+    Type: String
+    Default: t3.small
+    AllowedValues: [t3.micro, t3.small, c7i-flex.large, m7i-flex.large]
+    Description: >
+      All four can run on the AWS Free plan. Use t3.small day to day. Use m7i-flex.large (8 GB) only for the
+      Kubernetes labs and stop it straight after, because it uses credits about five times faster.
+  DiskGiB: {Type: Number, Default: 30, MinValue: 16, MaxValue: 60}
+  IdleMinutes: {Type: Number, Default: 45, MinValue: 15, MaxValue: 240, Description: Stop after this long with nobody using it}
+  Ami:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id
+
+Resources:
+  NoInbound:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: FDE workbench - no inbound traffic, connect with Session Manager
+
+  WorkbenchRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - {Effect: Allow, Principal: {Service: ec2.amazonaws.com}, Action: sts:AssumeRole}
+      ManagedPolicyArns:
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore
+
+  WorkbenchProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles: [!Ref WorkbenchRole]
+
+  Workbench:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: !Ref Ami
+      InstanceType: !Ref InstanceType
+      IamInstanceProfile: !Ref WorkbenchProfile
+      SecurityGroupIds: [!GetAtt NoInbound.GroupId]
+      InstanceInitiatedShutdownBehavior: stop          # "shutdown" inside the machine stops it, never deletes it
+      MetadataOptions: {HttpTokens: required, HttpEndpoint: enabled}
+      BlockDeviceMappings:
+        - DeviceName: /dev/sda1
+          Ebs: {VolumeSize: !Ref DiskGiB, VolumeType: gp3, Encrypted: true, DeleteOnTermination: true}
+      Tags:
+        - {Key: Name, Value: fde-workbench}
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          set -euxo pipefail
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update
+          apt-get install -y docker.io docker-compose-v2 docker-buildx git python3-venv python3-pip jq unzip make shellcheck
+          snap install node --classic --channel=22
+          usermod -aG docker ubuntu
+
+          # A 2 GB swap file lets small instances survive a big "npm install".
+          fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
+          echo '/swapfile none swap sw 0 0' >> /etc/fstab
+
+          # Stop the machine when nobody is connected and it is not busy.
+          cat > /usr/local/bin/idle-stop <<'SCRIPT'
+          #!/bin/bash
+          state=/run/idle-minutes; idle=$(cat "$state" 2>/dev/null || echo 0)
+          busy=$(awk '{print ($1 > 0.20)}' /proc/loadavg)
+          sessions=$(pgrep -c ssm-session-worker || true)
+          if [ "$busy" = 1 ] || [ "$sessions" -gt 0 ]; then echo 0 > "$state"; exit 0; fi
+          idle=$((idle + 5)); echo "$idle" > "$state"
+          if [ "$idle" -ge "$1" ]; then logger "idle for $idle minutes, stopping"; shutdown -h now; fi
+          SCRIPT
+          chmod +x /usr/local/bin/idle-stop
+          echo '*/5 * * * * root /usr/local/bin/idle-stop ${IdleMinutes}' > /etc/cron.d/idle-stop
+          touch /var/log/workbench-ready
+
+Outputs:
+  InstanceId:
+    Value: !Ref Workbench
+  Connect:
+    Value: !Sub aws ssm start-session --region ${AWS::Region} --target ${Workbench}
+  Start:
+    Value: !Sub aws ec2 start-instances --region ${AWS::Region} --instance-ids ${Workbench}
+  Stop:
+    Value: !Sub aws ec2 stop-instances --region ${AWS::Region} --instance-ids ${Workbench}

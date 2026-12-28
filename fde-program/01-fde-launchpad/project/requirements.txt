@@ -1,0 +1,3 @@
+# Module 1 needs only Python 3.11+ for the SQL gym.
+pytest>=9          # to run the checks in tests/
+pymssql>=2.3       # only for the optional real SQL Server lab

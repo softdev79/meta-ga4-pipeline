@@ -1,0 +1,10 @@
+# One lint setup for all the Python in the program. Run `ruff check .` from this folder.
+line-length = 130
+target-version = "py311"
+
+[lint]
+select = ["E", "F", "W", "B", "I"]
+ignore = ["E731", "E501", "B905", "B008"]  # B008 is how FastAPI's Depends() works
+
+[lint.isort]
+known-first-party = ["app", "meridian_ingest", "meridian_data"]

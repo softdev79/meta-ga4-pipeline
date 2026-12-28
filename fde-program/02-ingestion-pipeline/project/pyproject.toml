@@ -1,0 +1,26 @@
+[project]
+name = "meridian-ingest"
+version = "1.0.0"
+description = "Nightly, restartable ingestion from Meridian's legacy database"
+requires-python = ">=3.11"
+dependencies = ["pydantic>=2.8", "sqlalchemy>=2.0"]
+
+[project.optional-dependencies]
+sqlserver = ["pymssql>=2.3"]        # read from the real SQL Server container
+postgres = ["psycopg[binary]>=3.2"] # write to PostgreSQL instead of SQLite
+aws = ["boto3>=1.40"]               # upload exports to S3
+dev = ["pytest>=8", "hypothesis>=6.100", "ruff>=0.6"]
+
+[project.scripts]
+meridian-ingest = "meridian_ingest.cli:main"
+
+[build-system]
+requires = ["setuptools>=70"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
