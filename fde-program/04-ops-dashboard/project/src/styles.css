@@ -125,7 +125,8 @@ tr:has(.link) { cursor: pointer; }
   li { margin-bottom: 1.3rem; }
   .question { margin: 0 0 0.6rem auto; width: fit-content; max-width: 85%; background: var(--green); color: #fff; padding: 0.55rem 0.95rem; border-radius: 14px 14px 3px 14px; }
   .thinking { color: var(--slate); }
-  form { display: flex; gap: 0.6rem; position: sticky; bottom: 1rem; input { flex: 1; padding: 0.7rem 0.9rem; } }
+  form { display: flex; gap: 0.6rem; position: sticky; bottom: 0; padding: 0.7rem 0 1.1rem; background: var(--ground); input { flex: 1; padding: 0.7rem 0.9rem; } }
+  .end { scroll-margin-bottom: 6rem; }
 }
 .answer {
   background: #fff; border: 1px solid var(--line); border-radius: 3px 14px 14px 14px; padding: 0.85rem 1.1rem; max-width: 92%;

@@ -12,7 +12,7 @@ def fake_aws(monkeypatch):
     for key in ("AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN"):
         monkeypatch.setenv(key, "testing")
     monkeypatch.setenv("AWS_DEFAULT_REGION", "us-east-1")
-    for service in ("ec2", "elbv2", "rds", "elasticache", "eks", "secretsmanager", "cloudformation"):
+    for service in ("ec2", "elbv2", "rds", "elasticache", "eks", "secretsmanager", "ssm", "cloudformation"):
         get_backend(service)  # load the fakes up front: loading them from several threads at once can deadlock
     with mock_aws():
         yield

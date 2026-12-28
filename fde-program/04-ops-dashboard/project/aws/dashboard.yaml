@@ -7,6 +7,12 @@ Parameters:
   ApiDomain: {Type: String, Description: "Public DNS name of the Module 3 server. It changes after a stop and start."}
   ApiFirewall: {Type: "AWS::EC2::SecurityGroup::Id", Description: Security group of the Module 3 server}
   CloudFrontPrefixList: {Type: String, Description: The list of addresses that CloudFront uses to reach servers, AllowedPattern: "pl-[0-9a-f]+"}
+  CopilotDomain: {Type: String, Default: "", Description: "Module 5 - the address of the copilot function, without https"}
+  AgentDomain: {Type: String, Default: "", Description: "Module 6 - the address of the agent function, without https"}
+
+Conditions:
+  HasCopilot: !Not [!Equals [!Ref CopilotDomain, ""]]
+  HasAgent: !Not [!Equals [!Ref AgentDomain, ""]]
 
 Resources:
   Files:
@@ -87,6 +93,14 @@ Resources:
           - Id: api
             DomainName: !Ref ApiDomain
             CustomOriginConfig: {HTTPPort: 8000, OriginProtocolPolicy: http-only, OriginReadTimeout: 30}
+          - !If
+            - HasCopilot
+            - {Id: copilot, DomainName: !Ref CopilotDomain, CustomOriginConfig: {OriginProtocolPolicy: https-only, OriginSSLProtocols: [TLSv1.2]}}
+            - !Ref AWS::NoValue
+          - !If
+            - HasAgent
+            - {Id: agent, DomainName: !Ref AgentDomain, CustomOriginConfig: {OriginProtocolPolicy: https-only, OriginSSLProtocols: [TLSv1.2]}}
+            - !Ref AWS::NoValue
         DefaultCacheBehavior:
           TargetOriginId: files
           ViewerProtocolPolicy: redirect-to-https
@@ -101,6 +115,26 @@ Resources:
             CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad          # AWS managed: CachingDisabled
             OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac   # AWS managed: AllViewerExceptHostHeader
             ResponseHeadersPolicyId: !Ref SafeHeaders
+          - !If
+            - HasCopilot
+            - PathPattern: /copilot/*
+              TargetOriginId: copilot
+              ViewerProtocolPolicy: https-only
+              AllowedMethods: [GET, HEAD, OPTIONS, PUT, PATCH, POST, DELETE]
+              CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+              OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac
+              ResponseHeadersPolicyId: !Ref SafeHeaders
+            - !Ref AWS::NoValue
+          - !If
+            - HasAgent
+            - PathPattern: /agent/*
+              TargetOriginId: agent
+              ViewerProtocolPolicy: https-only
+              AllowedMethods: [GET, HEAD, OPTIONS, PUT, PATCH, POST, DELETE]
+              CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+              OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac
+              ResponseHeadersPolicyId: !Ref SafeHeaders
+            - !Ref AWS::NoValue
 
 Outputs:
   Url: {Value: !Sub "https://${Website.DomainName}", Description: Open this}

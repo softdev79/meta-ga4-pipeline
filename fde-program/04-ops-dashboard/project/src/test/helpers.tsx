@@ -4,6 +4,9 @@ import type { ReactNode } from "react";
 import { afterEach, vi } from "vitest";
 import type { Order, OrderSummary } from "../types";
 
+// jsdom cannot scroll. Real browsers can, and new ones return a promise, so the stand-in does the same: it once crashed the page.
+Element.prototype.scrollIntoView = () => Promise.resolve() as unknown as void;
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();

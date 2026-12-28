@@ -85,13 +85,16 @@ Resources:
         Statement: [{Effect: Allow, Principal: {Service: ec2.amazonaws.com}, Action: "sts:AssumeRole"}]
       ManagedPolicyArns: [!Sub "arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore"]
       Policies:
-        - PolicyName: use-the-event-queue
+        - PolicyName: events-and-secrets
           PolicyDocument:
             Version: "2012-10-17"
             Statement:
               - Effect: Allow
                 Action: [sqs:SendMessage, sqs:ReceiveMessage, sqs:DeleteMessage]
                 Resource: !GetAtt Events.Arn
+              - Effect: Allow
+                Action: [ssm:GetParameter, ssm:PutParameter]
+                Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/meridian/*"
   ServerProfile:
     Type: AWS::IAM::InstanceProfile
     Properties: {Roles: [!Ref ServerRole]}
@@ -125,16 +128,28 @@ Resources:
           python3 -m venv /srv/venv
           /srv/venv/bin/pip install --no-cache-dir -r "$app/requirements.txt"
 
-          # Secrets are made here, on the machine. Never put them in this script: everybody who may look at the
-          # instance settings can read its user data. And stop echoing commands (set +x): the echo is kept in a log file.
-          set +x
+          # Each secret is made once and kept in Parameter Store (free), where the copilot and the agent can read it later.
+          # Never write a secret into this script: everybody who may look at the instance settings can read its user data.
+          cat > /root/secret.py <<EOF
+          import secrets, sys, boto3
+          ssm, name = boto3.client("ssm", region_name="${AWS::Region}"), "/meridian/" + sys.argv[1]
+          try:
+              ssm.put_parameter(Name=name, Value=secrets.token_hex(int(sys.argv[2])), Type="SecureString")
+          except ssm.exceptions.ParameterAlreadyExists:
+              pass  # an earlier server made it: keep using that one
+          print(ssm.get_parameter(Name=name, WithDecryption=True)["Parameter"]["Value"])
+          EOF
+          set +x  # stop echoing commands: the echo is kept in a log file, and the next lines handle secrets
+          jwt_secret=$(/srv/venv/bin/python /root/secret.py jwt-secret 32)
+          webhook_secret=$(/srv/venv/bin/python /root/secret.py webhook-secret 32)
+          demo_password=$(/srv/venv/bin/python /root/secret.py demo-password 8)
           umask 077
           cat > /etc/meridian.env <<EOF
           MERIDIAN_ENV=prod
           MERIDIAN_DATABASE_URL=sqlite:////srv/meridian/meridian.db
-          MERIDIAN_JWT_SECRET=$(openssl rand -hex 32)
-          MERIDIAN_WEBHOOK_SECRET=$(openssl rand -hex 32)
-          MERIDIAN_DEMO_PASSWORD=$(openssl rand -hex 8)
+          MERIDIAN_JWT_SECRET=$jwt_secret
+          MERIDIAN_WEBHOOK_SECRET=$webhook_secret
+          MERIDIAN_DEMO_PASSWORD=$demo_password
           MERIDIAN_EVENT_QUEUE_URL=${Events}
           EOF
           umask 022
@@ -179,8 +194,8 @@ Outputs:
       --document-name AWS-StartPortForwardingSession --parameters portNumber=8000,localPortNumber=8000
   ReadThePassword:
     Value: !Sub >-
-      aws ssm start-session --region ${AWS::Region} --target ${Server} --document-name AWS-StartInteractiveCommand
-      --parameters command="sudo grep DEMO_PASSWORD /etc/meridian.env"
+      aws ssm get-parameter --region ${AWS::Region} --name /meridian/demo-password --with-decryption
+      --query Parameter.Value --output text
   ApiFirewall: {Value: !GetAtt Firewall.GroupId, Description: Module 4 adds one rule here}
   EventQueue: {Value: !Ref Events}
   DeadLetterQueue: {Value: !Ref DeadLetters}

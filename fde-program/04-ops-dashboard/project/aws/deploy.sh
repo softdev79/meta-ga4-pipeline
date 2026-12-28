@@ -24,12 +24,17 @@ fi
 prefix_list=$(aws ec2 describe-managed-prefix-lists --query 'PrefixLists[0].PrefixListId' --output text \
   --filters Name=prefix-list-name,Values=com.amazonaws.global.cloudfront.origin-facing)
 
+# Modules 5 and 6 add two more services. If their stacks exist, this website passes /copilot/* and /agent/* on to them.
+copilot=$(output meridian-copilot Domain 2>/dev/null || true)
+agent=$(output meridian-agent Domain 2>/dev/null || true)
+
 echo "2/4  Building the files"
 npm ci --no-audit --no-fund --silent
 npm run build --silent
 
 echo "3/4  Creating or updating the website (the first time takes about 5 minutes)"
-"$helper" up "$stack" aws/dashboard.yaml ApiDomain="$address" ApiFirewall="$firewall" CloudFrontPrefixList="$prefix_list"
+"$helper" up "$stack" aws/dashboard.yaml ApiDomain="$address" ApiFirewall="$firewall" CloudFrontPrefixList="$prefix_list" \
+  CopilotDomain="$copilot" AgentDomain="$agent"
 
 echo "4/4  Uploading"
 bucket=$(output "$stack" Bucket)

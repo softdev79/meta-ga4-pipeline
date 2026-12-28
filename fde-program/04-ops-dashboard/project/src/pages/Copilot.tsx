@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { request } from "../api";
 import { ErrorNote } from "../components/shared";
 
@@ -39,6 +39,12 @@ export function Copilot() {
   const service = useQuery({ queryKey: ["assistant"], queryFn: findService, retry: false, refetchInterval: 15_000 });
   const [turns, setTurns] = useState<Turn[]>([]);
   const [thread, setThread] = useState<string>();
+  const end = useRef<HTMLDivElement>(null);
+  // Keep the newest answer in view. The braces matter: without them the effect returns what scrollIntoView returns, which is a
+  // promise in new browsers, and React takes a returned value for a clean-up function and crashes.
+  useEffect(() => {
+    end.current?.scrollIntoView?.({ behavior: "smooth", block: "end" });
+  }, [turns]);
 
   const ask = useMutation({
     mutationFn: async (question: string): Promise<Reply> => {
@@ -92,6 +98,7 @@ export function Copilot() {
             </li>
           ))}
         </ol>
+        <div ref={end} className="end" />
         <ErrorNote error={ask.error} />
         <form
           action={(form) => {

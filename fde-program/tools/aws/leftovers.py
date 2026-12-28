@@ -92,6 +92,13 @@ def secrets(s):
                f"aws secretsmanager delete-secret --secret-id {x['Name']} --recovery-window-in-days 7")
 
 
+def parameters(s):
+    mine = [{"Key": "Name", "Option": "BeginsWith", "Values": ["/meridian/"]}]
+    names = [p["Name"] for p in s.client("ssm").describe_parameters(ParameterFilters=mine, MaxResults=50)["Parameters"]]
+    if names:  # free, but a secret that nobody needs any more should not lie around
+        yield ("Lab secrets in Parameter Store", f"{len(names)} under /meridian/", 0.0, f"aws ssm delete-parameters --names {' '.join(sorted(names))}")
+
+
 def stacks(s):
     for page in s.client("cloudformation").get_paginator("describe_stacks").paginate():
         for x in page["Stacks"]:
@@ -100,7 +107,7 @@ def stacks(s):
 
 
 CHECKS = [ec2_instances, ebs_volumes, elastic_ips, nat_gateways, interface_endpoints, load_balancers, databases,
-          caches, clusters, secrets, stacks]
+          caches, clusters, secrets, parameters, stacks]
 
 
 def scan(region: str) -> tuple[list[tuple], list[str]]:
