@@ -17,7 +17,7 @@ def test_passwords_are_never_stored_readable():
 
 
 def test_unknown_user_and_wrong_password_look_the_same(client):
-    answers = [client.post("/auth/login", json={"username": u, "password": "x"}) for u in ("priya", "nobody")]
+    answers = [client.post("/api/auth/login", json={"username": u, "password": "x"}) for u in ("priya", "nobody")]
     assert answers[0].json() == answers[1].json() and {a.status_code for a in answers} == {401}
 
 
@@ -34,12 +34,12 @@ def unsigned(claims):
     ("garbage", "token_invalid"),
 ])
 def test_bad_tokens(client, token, code):
-    answer = client.get("/orders", headers={"Authorization": f"Bearer {token}"})
+    answer = client.get("/api/orders", headers={"Authorization": f"Bearer {token}"})
     assert (answer.status_code, answer.json()["code"]) == (401, code)
 
 
 def test_every_route_needs_a_login_except_a_short_list(app, client):
-    open_routes = {"/auth/login", "/payments/webhook", "/healthz", "/readyz", "/metrics", "/openapi.json", "/docs", "/redoc", "/docs/oauth2-redirect"}
+    open_routes = {"/api/auth/login", "/api/payments/webhook"}  # the second one checks a signature instead
     for path, methods in app.openapi()["paths"].items():
         for method in methods:
             if path not in open_routes:
@@ -61,7 +61,7 @@ def test_metrics_use_route_patterns_not_order_numbers(client, api, new_order):
     order = new_order()
     api("priya").get(f"/orders/{order['id']}")
     text = client.get("/metrics").text
-    assert 'route="/orders/{order_id}"' in text and str(order["id"]) not in text
+    assert 'route="/api/orders/{order_id}"' in text and str(order["id"]) not in text
 
 
 def test_ready_says_no_when_the_database_is_gone(app, client, monkeypatch):

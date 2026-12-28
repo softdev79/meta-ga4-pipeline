@@ -56,7 +56,7 @@ class Api:
 
     def __call__(self, user: str) -> "As":
         if user not in self.tokens:
-            answer = self.client.post("/auth/login", json={"username": user, "password": "test-password"})
+            answer = self.client.post("/api/auth/login", json={"username": user, "password": "test-password"})
             self.tokens[user] = answer.json()["access_token"]
         return As(self.client, self.tokens[user])
 
@@ -66,10 +66,10 @@ class As:
         self.client, self.token = client, token
 
     def get(self, path, **params):
-        return self.client.get(path, params=params, headers={"Authorization": f"Bearer {self.token}"})
+        return self.client.get("/api" + path, params=params, headers={"Authorization": f"Bearer {self.token}"})
 
     def post(self, path, body=None, key=None):
-        return self.client.post(path, json=body, headers={"Authorization": f"Bearer {self.token}", "Idempotency-Key": key or uuid.uuid4().hex})
+        return self.client.post("/api" + path, json=body, headers={"Authorization": f"Bearer {self.token}", "Idempotency-Key": key or uuid.uuid4().hex})
 
 
 @pytest.fixture
@@ -111,7 +111,7 @@ def gateway(client, api, app):
         body = json.dumps({"event_id": event_id or uuid.uuid4().hex, "type": kind, "reference": reference, "amount_paise": amount}).encode()
         secret = app.state.settings.webhook_secret.get_secret_value()
         headers = {"X-Meridian-Signature": signature or sign(secret, body, int(time.time()) - age)}
-        return client.post("/payments/webhook", content=body, headers=headers)
+        return client.post("/api/payments/webhook", content=body, headers=headers)
     return call
 
 

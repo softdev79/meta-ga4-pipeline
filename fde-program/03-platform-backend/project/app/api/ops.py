@@ -2,22 +2,20 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from fastapi import APIRouter, Request, Response
-from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
+from fastapi import APIRouter
 from sqlalchemy import func, select
 
-from .. import observability as obs
 from ..db import utcnow
 from ..models import Event, Order, Refund, Stock
 from ..schemas import EventOut
 from ..security import Me
 from .deps import Db
 
-router = APIRouter(tags=["operations"])
+router = APIRouter(prefix="/ops", tags=["operations"])
 LATE_AFTER_HOURS = 24
 
 
-@router.get("/ops/kpis")
+@router.get("/kpis")
 def kpis(db: Db, _: Me) -> dict:
     """The numbers Arjun asks for every morning, in one call."""
     now = utcnow()
@@ -34,34 +32,8 @@ def kpis(db: Db, _: Me) -> dict:
             "pending_refunds": refunds, "by_status": by_status, "as_of": now}
 
 
-@router.get("/ops/events")
+@router.get("/events")
 def recent_events(db: Db, _: Me, limit: int = 30) -> list[EventOut]:
     with db.read() as s:
         rows = s.scalars(select(Event).order_by(Event.id.desc()).limit(min(limit, 200))).all()
         return [EventOut.model_validate(e, from_attributes=True) for e in rows]
-
-
-@router.get("/healthz", include_in_schema=False)
-def alive() -> dict:
-    """Is the process running? Nothing else is checked: a slow database must not make Kubernetes kill healthy servers."""
-    return {"status": "alive"}
-
-
-@router.get("/readyz", include_in_schema=False)
-def ready(db: Db, response: Response) -> dict:
-    """Can this server do useful work right now? If not, the load balancer should send traffic elsewhere for a while."""
-    try:
-        with db.read() as s:
-            s.execute(select(1))
-        return {"status": "ready"}
-    except Exception:
-        response.status_code = 503
-        return {"status": "database unavailable"}
-
-
-@router.get("/metrics", include_in_schema=False)
-def metrics(request: Request) -> Response:
-    waiting, age = request.app.state.relay.waiting()
-    obs.EVENTS_WAITING.set(waiting)
-    obs.EVENTS_AGE.set(age)
-    return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)

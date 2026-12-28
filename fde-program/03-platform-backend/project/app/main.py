@@ -6,9 +6,10 @@ import contextlib
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from . import observability, realtime
-from .api import auth, ops, orders, payments, stock
+from .api import auth, health, ops, orders, payments, stock
 from .config import Settings
 from .db import Database
 from .errors import Problem, to_response
@@ -40,8 +41,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                        allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "X-Request-ID"],
                        expose_headers=["X-Request-ID", "Idempotent-Replay"])
     app.add_middleware(observability.AccessLog)  # added last, so it is the outermost layer and sees everything
+    app.include_router(health.router)
     for module in (auth, orders, payments, stock, ops, realtime):
-        app.include_router(module.router)
+        app.include_router(module.router, prefix="/api")
+    if settings.dashboard_dir:  # Module 4 builds the dashboard into static files; then one server can do both jobs
+        app.mount("/", StaticFiles(directory=settings.dashboard_dir, html=True), name="dashboard")
     return app
 
 

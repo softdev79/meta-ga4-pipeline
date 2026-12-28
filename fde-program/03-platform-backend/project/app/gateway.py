@@ -25,7 +25,7 @@ def send(client: Meridian, secret: str, kind: str, reference: str, amount: int, 
     signature = sign(secret, body, int(time.time()) - (3600 if late else 0))
     if tamper:
         body = body.replace(str(amount).encode(), b"1")
-    answer = client.http.post("/payments/webhook", content=body,
+    answer = client.http.post("/api/payments/webhook", content=body,
                               headers={"X-Meridian-Signature": signature, "Content-Type": "application/json"})
     return answer.status_code, answer.json()
 

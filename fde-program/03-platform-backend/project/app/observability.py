@@ -45,6 +45,16 @@ def setup_logging(level: str) -> None:
     log.propagate = False
 
 
+def route_pattern(scope) -> str:
+    """"/api/orders/{order_id}", not "/api/orders/112233": one metric per order would drown Prometheus."""
+    route = getattr(scope.get("route"), "path", None)
+    if route is None:
+        return "unmatched"
+    real, pattern = scope["path"].split("/"), route.split("/")
+    prefix = real[:len(real) - len(pattern) + 1]  # a route may only know its own part, without the "/api" in front
+    return "/".join(prefix + pattern[1:])
+
+
 class AccessLog:
     """Wraps every HTTP request: gives it an id, times it, counts it, writes one log line."""
 
@@ -70,9 +80,8 @@ class AccessLog:
             await self.app(scope, receive, send_with_id)
         finally:
             took = time.perf_counter() - started
-            # Use the pattern "/orders/{order_id}", not "/orders/112233": one metric per order would drown Prometheus.
-            route = getattr(scope.get("route"), "path", "unmatched")
-            if route not in ("/healthz", "/metrics"):
+            route = route_pattern(scope)
+            if route not in ("/healthz", "/readyz", "/metrics"):
                 REQUESTS.labels(scope["method"], route, status).inc()
                 SECONDS.labels(scope["method"], route).observe(took)
                 log.log(logging.ERROR if status >= 500 else logging.INFO, "request", extra={

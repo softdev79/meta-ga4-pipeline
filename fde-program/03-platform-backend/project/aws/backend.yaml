@@ -143,7 +143,8 @@ Resources:
           /srv/venv/bin/pip install --no-cache-dir -r "$app/requirements.txt"
 
           # Secrets are made here, on the machine. Never put them in this script: everybody who may look at the
-          # instance settings can read its user data.
+          # instance settings can read its user data. And stop echoing commands (set +x): the echo is kept in a log file.
+          set +x
           umask 077
           cat > /etc/meridian.env <<EOF
           MERIDIAN_ENV=prod
@@ -180,6 +181,7 @@ Resources:
 
           set -a; . /etc/meridian.env; set +a
           (cd "$app" && runuser -u meridian --preserve-environment -- /srv/venv/bin/python -m app.seed)
+          set -x
           systemctl daemon-reload
           systemctl enable --now meridian-api meridian-worker
           touch /var/log/meridian-ready

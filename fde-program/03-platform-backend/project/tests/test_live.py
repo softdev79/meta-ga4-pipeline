@@ -9,7 +9,7 @@ def hello(api, user="arjun", after=0):
 
 @pytest.mark.parametrize("message", ['{"token": "wrong"}', "{}", "not json", "[]"])
 def test_no_token_no_events(client, message):
-    with client.websocket_connect("/ws") as socket:
+    with client.websocket_connect("/api/ws") as socket:
         socket.send_text(message)
         with pytest.raises(WebSocketDisconnect) as caught:
             socket.receive_json()
@@ -17,7 +17,7 @@ def test_no_token_no_events(client, message):
 
 
 def test_a_new_order_appears_on_the_dashboard(client, api, new_order):
-    with client.websocket_connect("/ws") as socket:
+    with client.websocket_connect("/api/ws") as socket:
         socket.send_json(hello(api))
         assert socket.receive_json()["type"] == "ready"
         order = new_order()
@@ -27,14 +27,14 @@ def test_a_new_order_appears_on_the_dashboard(client, api, new_order):
 
 def test_a_laptop_that_slept_gets_what_it_missed(client, api, new_order):
     new_order()
-    with client.websocket_connect("/ws") as socket:
+    with client.websocket_connect("/api/ws") as socket:
         socket.send_json(hello(api))
         first = socket.receive_json()
         assert first["reset"] is True  # first visit: load the page the normal way
     missed = [new_order()["id"] for _ in range(3)]
     import time
     time.sleep(0.2)
-    with client.websocket_connect("/ws") as socket:
+    with client.websocket_connect("/api/ws") as socket:
         socket.send_json(hello(api, after=first["last_id"]))
         assert socket.receive_json()["reset"] is False
         assert [socket.receive_json()["order_id"] for _ in missed] == missed

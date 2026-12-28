@@ -36,12 +36,12 @@ async def traffic(base: str, headers: dict, skus: list[str], clients: int, secon
         while time.monotonic() < stop:
             roll = random.random()
             if roll < 0.2:
-                name, call = "place order", http.post("/orders", headers=headers | {"Idempotency-Key": str(uuid.uuid4())}, json={
+                name, call = "place order", http.post("/api/orders", headers=headers | {"Idempotency-Key": str(uuid.uuid4())}, json={
                     "customer_id": random.randint(1, 50), "payment_method": "upi", "lines": [{"sku": random.choice(skus), "quantity": 1}]})
             elif roll < 0.6 and last:
-                name, call = "read order", http.get(f"/orders/{last}", headers=headers)
+                name, call = "read order", http.get(f"/api/orders/{last}", headers=headers)
             else:
-                name, call = "read list", http.get("/orders", params={"limit": 20}, headers=headers)
+                name, call = "read list", http.get("/api/orders", params={"limit": 20}, headers=headers)
             started = time.perf_counter()
             answer = await call
             times[name].append((time.perf_counter() - started) * 1000)
@@ -64,7 +64,7 @@ async def oversell(client: Meridian, base: str) -> bool:
     print(f"{row['name']} ({row['sku']}): 25 left in BLR. 60 customers press Buy at the same moment ...")
     async with httpx2.AsyncClient(base_url=base, timeout=60, limits=httpx2.Limits(max_connections=60)) as http:
         answers = await asyncio.gather(*(http.post(
-            "/orders", headers=client.headers | {"Idempotency-Key": str(uuid.uuid4())},
+            "/api/orders", headers=client.headers | {"Idempotency-Key": str(uuid.uuid4())},
             json={"customer_id": n % 50 + 1, "payment_method": "upi", "warehouse": "BLR", "lines": [{"sku": row["sku"], "quantity": 1}]})
             for n in range(60)))
     codes = Counter(a.status_code if a.status_code != 409 else a.json()["code"] for a in answers)
