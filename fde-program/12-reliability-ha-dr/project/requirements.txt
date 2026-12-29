@@ -1,0 +1,2 @@
+psycopg[binary]>=3.2        # replica-lab
+boto3[crt]>=1.41            # two-regions and restore-drill, only with a real account. crt: "aws login" needs it

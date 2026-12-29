@@ -1,4 +1,4 @@
 pytest>=8
 moto[rds]>=5.2
-boto3>=1.40
+boto3[crt]>=1.41         # crt: the login with "aws login" needs it
 psycopg[binary]>=3.2

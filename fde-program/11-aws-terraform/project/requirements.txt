@@ -1,4 +1,4 @@
 moto[server,proxy]>=5.2     # the pretend AWS for rehearse.py and the tests
-boto3>=1.40
+boto3[crt]>=1.41         # crt: the login with "aws login" needs it
 pytest~=9.2
 openpyxl~=3.1               # the cost model
