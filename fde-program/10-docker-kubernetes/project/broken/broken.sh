@@ -17,7 +17,7 @@ k() { kubectl -n meridian "$@"; }
 stories=(""
   "You released a new dashboard. The old one still works, but the new one never arrives."
   "Somebody \"only cleaned up\" the settings of the copilot. Now support has no copilot."
-  "A new release of the backend does not start. The customers notice nothing. Why not?"
+  "Somebody wanted faster dashboards and changed one number. The new backend does not start, but the customers notice nothing. Why not?"
   "The copilot starts and dies, starts and dies."
   "The agent is running and its log looks healthy. But the page says \"no available server\"."
   "The website is down. All containers are green."
@@ -26,7 +26,7 @@ stories=(""
 hints=(""
   "kubectl get pods     Look at the column STATUS. Then: kubectl describe pod NAME, and read the last lines, \"Events\"."
   "kubectl describe pod NAME     The container was never created, so there is no log. The events tell you which key is missing."
-  "kubectl logs NAME     The program itself tells you what it cannot find. And count the copies: which ones still work?"
+  "kubectl logs NAME     The program itself tells you which setting it does not understand. And count the copies: which ones still work?"
   "kubectl describe pod NAME     Look for \"Last State\" and \"Reason\". Exit code 137 = 128 + 9 = somebody killed it."
   "kubectl get pods     READY says 0/1: it runs, but it does not get visitors. Which question does Kubernetes ask, and what is the answer? describe tells you."
   "kubectl get endpointslices     A Service finds its containers by a label. How many did it find for the dashboard?"
@@ -35,7 +35,7 @@ hints=(""
 answers=(""
   "ImagePullBackOff: the tag \"devv\" does not exist, somebody made a typo.|The old copies keep working, because of maxUnavailable: 0. That is why nobody called you at night.|Go back to the last version that worked:|kubectl -n meridian rollout undo deployment/dashboard"
   "CreateContainerConfigError: the copilot asks for the key JWT_SECERT of the Secret. The key is called JWT_SECRET.|Look at the names of the keys (not at the values): kubectl -n meridian describe secret meridian|kubectl -n meridian rollout undo deployment/copilot"
-  "CrashLoopBackOff: the address of the database is \"dbb\" instead of \"db\". \"BackOff\" means: Kubernetes waits longer and longer before it tries again.|The two old copies still serve all customers, because the new one never became ready.|kubectl -n meridian rollout undo deployment/api"
+  "CrashLoopBackOff: MERIDIAN_RELAY_SECONDS is \"0,1\" with a comma. A number needs a dot, so the program stops at once. \"BackOff\" means: Kubernetes waits longer and longer before it tries again.|The two old copies still serve all customers, because the new one never became ready.|kubectl -n meridian rollout undo deployment/api"
   "OOMKilled: the program needs about 40 MB, but it may use only 24. The kernel kills it, exit code 137.|Before you raise a limit, look at what it really needs: kubectl -n meridian top pods|kubectl -n meridian set resources deployment/copilot --limits=memory=200Mi --requests=memory=64Mi"
   "The readiness probe asks for /health, but the agent answers at /agent/health. So the answer is 404, and 404 means \"not ready\".|The Ingress has nobody to send you to and answers 503.|kubectl -n meridian rollout undo deployment/agent"
   "The Service looks for the label app=dashbord. No container has it, so the list of addresses is empty.|This is the most annoying fault, because everything is green. No addresses in endpointslices = look at the labels.|kubectl -n meridian patch service dashboard -p '{\"spec\":{\"selector\":{\"app\":\"dashboard\"}}}'"
@@ -51,8 +51,7 @@ break_it() {
   case $n in
     1) k set image deployment/dashboard nginx=meridian/dashboard:devv >/dev/null ;;
     2) patch deployment/copilot "[{\"op\":\"replace\",\"path\":\"$at/env/0/valueFrom/secretKeyRef/key\",\"value\":\"JWT_SECERT\"}]" ;;
-    3) # shellcheck disable=SC2016  # the $( ) is for Kubernetes here, not for bash
-       k set env deployment/api 'MERIDIAN_DATABASE_URL=postgresql+psycopg://meridian:$(POSTGRES_PASSWORD)@dbb/meridian' >/dev/null ;;
+    3) k set env deployment/api 'MERIDIAN_RELAY_SECONDS=0,1' >/dev/null ;;
     4) k set resources deployment/copilot --limits=memory=24Mi --requests=memory=24Mi >/dev/null ;;
     5) patch deployment/agent "[{\"op\":\"replace\",\"path\":\"$at/readinessProbe/httpGet/path\",\"value\":\"/health\"}]" ;;
     6) k patch service dashboard -p '{"spec":{"selector":{"app":"dashbord"}}}' >/dev/null ;;

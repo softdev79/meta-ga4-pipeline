@@ -25,6 +25,7 @@ spec:
             - {name: MERIDIAN_DATABASE_URL, value: "postgresql+psycopg://meridian:$(POSTGRES_PASSWORD)@db/meridian"}
             - {name: MERIDIAN_JWT_SECRET, valueFrom: {secretKeyRef: {name: meridian, key: JWT_SECRET}}}
             - {name: MERIDIAN_WEBHOOK_SECRET, valueFrom: {secretKeyRef: {name: meridian, key: WEBHOOK_SECRET}}}
+            - {name: MERIDIAN_RELAY_SECONDS, value: "0.2"}       # how often the backend looks for news for the dashboards
           startupProbe: {httpGet: {path: /healthz, port: 8000}, periodSeconds: 1, failureThreshold: 60}
           readinessProbe: {httpGet: {path: /readyz, port: 8000}, periodSeconds: 3, timeoutSeconds: 2}      # no: send me no visitors now
           livenessProbe: {httpGet: {path: /healthz, port: 8000}, periodSeconds: 10, timeoutSeconds: 3}     # no: restart me. It must not ask the database!

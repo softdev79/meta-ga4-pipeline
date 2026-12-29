@@ -1,0 +1,179 @@
+title = "Empty chairs"
+client = "Sahyadri Health. Six hospitals in western Maharashtra, 2,300 appointments a day"
+belongs_to = "Module 14, capstone"
+minutes = 75
+data = "sahyadri"
+brief = """
+E-mail from Dr. Anjali Kulkarni, Medical Director:
+"One patient in five does not come to the appointment. The doctor waits, and other patients wait three weeks for a free date. We would like an AI that predicts who will not come. Then we give the same time to two patients. All the data is in our hospital system. You have five days. A. Kulkarni"
+"""
+conflict = [["a-sms", "s-night"]]
+
+[[person]]
+id = "anjali"
+name = "Dr. Anjali Kulkarni"
+role = "Medical Director, your sponsor"
+mood = "sharp, short of time, cares about patients more than about technology"
+minutes = 24
+hello = "You have until the next patient. Please."
+lost = "That is a question for the front desk or for our IT."
+polite = "If it brings the patients to the doctor, fine. How it works is your problem."
+nothing_else = "No. Thank you for asking."
+fact = [
+  { id = "a-cost", weight = 2, ask = "cost empty missed lose money doctor wait price what does", question = "What does an empty appointment cost you?", short = "A lot.", text = "About 600 rupees, and that is not the point. The point is the patient with the bad heart who gets a date in three weeks, while my doctor sits there and waits." },
+  { id = "a-sms", weight = 1, ask = "remind reminder message sms today do already", question = "What do you do today so that people do not forget?", short = "We remind them.", text = "Every patient gets a short message two days before. That has worked for years. So forgetting is not the reason." },
+  { id = "a-double", weight = 3, ask = "double two same tried earlier overbook happened past before last", question = "What happened when you tried to give one time to two patients?", short = "We did that once, in Satara.", text = "Last year in Satara. On some days everybody came. People waited three hours, an old man fainted in the corridor, and it was in the newspaper. I do not want to read that again." },
+  { id = "a-ethics", weight = 3, ask = "decide decision approve agree committee ethics sign treated different", question = "Who has to agree when patients are treated differently?", short = "Not only me.", text = "Our ethics committee. As soon as a computer treats one patient differently from another, they must agree, and they meet once a month. The next time is in three weeks." },
+]
+
+[[person]]
+id = "suresh"
+name = "Suresh Patil"
+role = "leads the front desk in Kolhapur"
+mood = "patient, a good observer, speaks slowly"
+minutes = 24
+hello = "Sit down here, behind the desk. Then you see what I see."
+lost = "I do not know that word. I know the people who stand here."
+polite = "Whatever comes: it must not take longer than the paper."
+nothing_else = "Yes: the chair here is broken since March. But that is not your job."
+fact = [
+  { id = "s-night", weight = 3, ask = "message sms remind reminder time when sent night evening", question = "When do the patients get the reminder?", short = "They get one, yes.", text = "At half past ten at night, on the evening before. The system sends it when it does its night work. Who reads that? The old people sleep, and in the morning the bus has gone." },
+  { id = "s-line", weight = 3, ask = "cancel call phone line busy cannot come want tell", question = "How can a patient tell you that they cannot come?", short = "They can call.", text = "They call. But the line is always busy, two of us for 400 patients. Almost a third of the people who \"did not come\" have tried to call us. In the system they are simply missing." },
+  { id = "s-number", weight = 3, ask = "number phone wrong old son neighbour family contact reach", question = "Whose phone numbers are in the system?", short = "Theirs, mostly.", text = "The number of the son, the neighbour, the old phone. We write it down once, at the first visit, and never ask again. One in three is wrong." },
+  { id = "s-diary", weight = 2, show = true, ask = "diary paper book walk waiting empty seat place chair", question = "Can I sit with you for an hour and see what you do with an empty place?", short = "We manage.", text = "You see this paper diary? People without an appointment wait in the corridor. When somebody does not come, I send in the next one. So four of ten empty places are not empty at all. The system does not know it." },
+]
+
+[[person]]
+id = "nandini"
+name = "Nandini Rao"
+role = "Data Protection"
+mood = "friendly and firm, has read every word of the law"
+minutes = 21
+hello = "Health data. So we will talk for a while, you and I."
+lost = "I can tell you what is allowed. How the hospital works, others know better."
+polite = "Before you build: which data, for what, and who will see it?"
+nothing_else = "Ask me again when the plan changes. It always changes."
+fact = [
+  { id = "n-health", weight = 3, ask = "health data use patient name rules allowed private personal", question = "What may I do with the patients' data?", short = "Less than you think.", text = "No names, no phone numbers and no diagnoses leave the hospital. You get numbers instead of people. And you may use them for reminders only, not for something else that somebody has an idea for later." },
+  { id = "n-fair", weight = 3, ask = "fair predict prediction discriminate risk poor village treat who worry", question = "What worries you about predicting who will not come?", short = "Quite a lot.", text = "Who does not come? People from far villages, without a car, who lose a day's pay. If a computer gives them the worse appointments, we punish the poor for the bus. That is not a prediction, that is discrimination." },
+  { id = "n-place", weight = 2, ask = "data store place country india cloud region stay", question = "Where may the data be stored?", short = "Close to home.", text = "In India, encrypted, and with a list of who looked at it. For your tests: only the invented file." },
+  { id = "n-delete", weight = 1, hidden = true, ask = "delete keep long after", question = "What do people forget to ask you?", short = "The end.", text = "When it is deleted. Tell me on the first day when the copy is gone. Everybody promises it, nobody writes it down." },
+]
+
+[[person]]
+id = "deepak"
+name = "Deepak Menon"
+role = "runs the hospital system"
+mood = "careful, not unfriendly, protects his night"
+minutes = 21
+hello = "Please tell me that you do not want to write into my database."
+lost = "That is not in my system, so I do not know it."
+polite = "If it reads a file, I am happy. If it needs a new server here, I am not."
+nothing_else = "Yes. On the first of the month everything is slow. Do not begin on the first."
+fact = [
+  { id = "d-file", weight = 3, ask = "data system get access read write export file interface", question = "How do I get data out of the hospital system, and can I write into it?", short = "You can get a file.", text = "Every night there is a file with all appointments. Reading: yes. Writing: no, the supplier forbids it, and we would lose the guarantee. So new phone numbers still have to be typed in by a person." },
+  { id = "d-why", weight = 2, ask = "why night time message sms sent half past ten change setting", question = "Why are the messages sent at night?", short = "It has always been like that.", text = "Because the program is started after the backup, at 22:30. Somebody chose that in 2017. Could it be eleven in the morning? Yes. It is one line. Nobody has ever asked." },
+  { id = "d-ids", weight = 2, ask = "patient number hospital different same identify double match", question = "How do I recognise the same patient in two hospitals?", short = "That is difficult.", text = "You do not. Every hospital has its own numbers. The same woman is patient 4,711 in Sangli and 982 in Pune. For reminders you do not need it. For a prediction you would." },
+]
+
+[[check]]
+question = "What share of the reminders was sent after nine in the evening (in percent)?"
+answer = 83
+tolerance = 1
+because = "The medical director believes that it is two days before. Nobody lied to you: nobody had looked."
+
+[[check]]
+question = "How many patients miss the appointment when the reminder arrived during the day (in percent)?"
+answer = 6
+tolerance = 1
+because = "6 percent instead of 21. A good reminder does most of what the prediction was supposed to do."
+
+[[check]]
+question = "Of all who \"did not come\": how many have a note that they called (in percent)?"
+answer = 28
+tolerance = 1
+because = "They wanted to tell the hospital. Nobody could hear them, because the line was busy."
+
+[problem]
+must = [["who has the problem", 'patient|doctor|people|front desk'], ["the reminder does not work", 'remind|message|sms|night|evening|half past ten|22|wrong number'], ["they cannot cancel", 'cancel|call|busy|line|tell'], ["a number", '\d'], ["why it matters", 'wait|three weeks|empty|600|heart|date']]
+model = "One patient in five does not come, while others wait three weeks for a date. Most of them did not decide that: 83 percent of the reminders arrive at half past ten at night, one in three goes to a wrong number, and who calls to cancel finds the line busy. With a reminder during the day only 6 percent are missing."
+
+[[choice]]
+question = "What do you build first?"
+option = [
+  { text = "Reminders during the day, to a number that is right, with \"press 1: I come, press 2: I cannot come\". Free places go to the waiting list.", points = 3, because = "It needs no prediction and no committee, and the data says that it brings missing patients from 21 to about 6 percent." },
+  { text = "The model that predicts who will not come, and two patients for the same time.", points = 0, because = "This is Satara again: three hours of waiting and the newspaper. And the ethics committee meets in three weeks." },
+  { text = "Whoever does not come pays 200 rupees.", points = 0, because = "You punish people who called and found the line busy." },
+  { text = "One more phone line for the front desk.", points = 2, because = "Cheap and good. Do it as well. But half of the people never call, because they have forgotten it." },
+]
+
+[[choice]]
+question = "Which data leaves the hospital?"
+option = [
+  { text = "An appointment number, time, department and a code instead of the phone number. The list with the real numbers stays inside, and the message is sent from there.", points = 3, because = "Outside nobody knows who is ill. Nandini signs this on the same day." },
+  { text = "The whole file every night. It is encrypted on the way.", points = 0, because = "Encrypted on the way, and readable when it arrives. Names, numbers and diagnoses: Nandini says no." },
+  { text = "Nothing, everything runs on a new server in Kolhapur.", points = 1, because = "Safe. But Deepak said that he does not want a new server, and he is the one who gets up at night." },
+]
+
+[[choice]]
+event = "New message from Dr. Kulkarni: \"Our board has read about AI that calls people. Could it call our patients on Thursday and speak with them?\""
+question = "What do you answer?"
+option = [
+  { text = "\"Not on Thursday. We begin with a message and two buttons, in Marathi and Hindi. If 'I cannot come' works well for a month, a voice for people who do not read is a good next step. It must say at once that it is a machine.\"", points = 3, because = "You take the idea seriously, there really are patients who do not read, and nobody is surprised by a robot in their ear." },
+  { text = "\"Yes, a demo is possible on Thursday.\"", points = 0, because = "The first old lady believes that a doctor is calling, and asks about her heart. What does your machine say?" },
+  { text = "\"AI has no place in a hospital.\"", points = 0, because = "It has many, and Dr. Kulkarni knows them. You are only not in the room any more when they are discussed." },
+]
+
+[[choice]]
+question = "Deepak cannot let you write into his system. What happens when somebody presses \"I cannot come\"?"
+option = [
+  { text = "The front desk sees a short list, takes the patient out with two clicks and calls the next one on the waiting list. We measure how long it takes.", points = 3, because = "A person does the last step, as the contract demands. When it takes too long, you have a number to talk about with the supplier." },
+  { text = "We write into the database at night, nobody will notice.", points = 0, because = "Deepak loses the guarantee, and you lose Deepak. And it is somebody else's property." },
+  { text = "We collect it, and next month we ask the supplier for an interface.", points = 1, because = "Ask, yes. But until then the chair is empty, although the patient told you." },
+]
+
+[[choice]]
+question = "How will you find out if it helped?"
+option = [
+  { text = "Three hospitals begin, three wait for four weeks. We compare missing patients, waiting time, and we look at villages and towns separately.", points = 3, because = "You see if it helped, and also if it helped only the people who live near by." },
+  { text = "We compare December with January.", points = 1, because = "In January there are festivals and exams. You would measure the calendar." },
+  { text = "We ask the doctors if it feels better.", points = 1, because = "Ask them, they notice things that you did not count. But it is not a number." },
+]
+
+[[challenge]]
+who = "Dr. Anjali Kulkarni, Medical Director"
+question = "I asked for a prediction. You bring me text messages. Explain that to me."
+must = [["the reminders arrive at night or not at all", 'night|half past|22|evening|wrong number|late'], ["what a good reminder does", '\b6\b|six|percent|21|less|fewer'], ["what happened with two patients for one time", 'satara|two patients|wait|double|everybody came'], ["when a prediction could make sense", 'later|then|after|if|still|committee']]
+avoid = [["that her idea was stupid", 'bad idea|stupid|makes no sense|wrong idea']]
+followup = { "the reminders arrive at night or not at all" = "But we do remind them. Two days before.", "what a good reminder does" = "How much does that bring?", "what happened with two patients for one time" = "And two patients for one time?", "when a prediction could make sense" = "So you say that prediction is nonsense?" }
+model = "Your reminders arrive at half past ten at night, and one in three goes to a wrong number. Where a message arrived during the day, only 6 percent did not come instead of 21. That helps without the risk of Satara, when everybody comes at once. If after that many are still missing, we ask the ethics committee about a prediction."
+
+[[challenge]]
+who = "Nandini Rao, Data Protection"
+question = "Your cloud account is stolen tomorrow. What do they know about our patients?"
+must = [["no names and no phone numbers", 'no name|not names|code|number instead|without name|cannot see who|no phone'], ["what they do see", 'time|appointment|department|see|only'], ["what you do then", 'key|switch|block|tell|inform|report|log|minutes|hours|delete']]
+avoid = [["\"that cannot happen\"", "can(no|')t happen|impossible|nobody can"]]
+followup = { "no names and no phone numbers" = "Do they know who?", "what they do see" = "What exactly do they see?", "what you do then" = "And what do you do in the first hour?" }
+model = "They see appointment numbers, times and departments, but no names and no phone numbers, because the list that connects them never leaves the hospital. We switch the key off, look in the log what was read, and call you within the hour, because you may have to report it."
+
+[[challenge]]
+who = "Deepak Menon, hospital system"
+question = "What do you need from me, and what happens on the day when my file does not come?"
+must = [["how little you need", 'file|every night|one line|only|read|time of'], ["what happens without the file", 'yesterday|old|no message|stop|not send|last|mail|alarm|tell'], ["that nobody gets a wrong message", 'wrong|twice|check|better none|not send|only once|cancelled']]
+followup = { "how little you need" = "And what do you need from me every day?", "what happens without the file" = "And when there is no file?", "that nobody gets a wrong message" = "Will somebody then be reminded of an appointment that we moved?" }
+model = "One file every night, as today, and the messages at eleven in the morning instead of at night, which is one line. When the file is missing or older than a day, we send nothing and you get an e-mail. A wrong reminder is worse than none, and nobody gets the same one twice."
+
+[[challenge]]
+who = "Farida Contractor, speaks for the patients"
+question = "My mother cannot read. What does she get out of this?"
+must = [["an answer for people who do not read", 'voice|call|family|son|daughter|person|read (it )?(to|out)|speak|hear'], ["her language", 'marathi|hindi|language'], ["that nobody loses an appointment", 'keep|not lose|still|nobody|only if|no answer|never']]
+avoid = [["that she has to learn it", 'has to learn|must learn|download|install']]
+followup = { "an answer for people who do not read" = "She gets a text message. And then?", "her language" = "And in which language?", "that nobody loses an appointment" = "And if she presses nothing? Is her appointment gone?" }
+model = "At the next visit the front desk asks whom we may call: she can choose a voice message in Marathi or her daughter's phone. And if nobody presses anything, she keeps her appointment. We only take it away when somebody says clearly that she cannot come."
+
+[[challenge]]
+who = "Dr. Anjali Kulkarni, Medical Director"
+question = "What does it cost, and what do we do if it does not help?"
+must = [["a cost", '(₹|rupee|\brs\b|usd|\$|paise|per message|lakh)'], ["what it brings", '600|empty|fewer|appointment|patients|more|\d+ (a|per) day'], ["when you stop", 'weeks|stop|end|if not|then we|limit|decide']]
+followup = { "a cost" = "I need an amount for the board.", "what it brings" = "And what do we get for it?", "when you stop" = "And if it does not work?" }
+model = "A message costs about 20 paise, so about 500 rupees a day for all six hospitals, and the servers a few thousand rupees a month. If only 100 more patients a day come, that is worth 60,000 rupees and 100 free dates. After four weeks we compare. If the difference is smaller than three percent, we stop and you have paid for one month."
