@@ -1,0 +1,57 @@
+topic = "Security and incidents"
+
+[[q]]
+level = 2
+ask = "A colleague has pushed an AWS key to a public repository. What do you do now?"
+must = [["switch the key off, at once", 'switch.* off|deactivat|disable|revoke|off'], ["look what was done with it", 'cloudtrail|log|what .*(done|used)|look'], ["look for other doors", 'new (user|key)|second|other door|other key|back ?door|region'], ["deleting the commit is not enough", 'commit|history|delete|copied|not enough|bots?'], ["prevent the next one", 'hook|scan|role|short|prevent|next time']]
+model = "Switch the key off, in this minute, before I look for anything. Deleting the commit does not help, because bots find such keys within a minute. Switch off and not delete, so that I can still see what it did. Then CloudTrail: from which addresses was it used, what was read, was a second key or a user made, are there servers in regions that we never use? If customer data was touched, the clock for the reporting duties runs from now on. Then a role instead of a new key, and a check before every commit. And no shouting at the colleague, or the next one will hide it."
+back = "Why not delete the key?"
+
+[[q]]
+level = 1
+ask = "I change the number in the address from 105 to 106 and see somebody else's invoice. What is that, and how do you repair it?"
+must = [["the server does not check whose it is", 'idor|check|belong|access control|author'], ["checked on the server for every request", 'server|every|each'], ["long random numbers are not enough", 'random|uuid|guess|not enough|hid'], ["a test for it", 'test']]
+model = "That is broken access control, often called IDOR. The server checks that I am logged in, but not that the invoice belongs to me. The repair is on the server, in the query itself: WHERE id = 106 AND supplier = the one from the login. Best in one place that every route passes, because the one forgotten route is the one that gets found. Random numbers instead of 106 make guessing harder, but links are shared, so they are not a protection. And I write a test in which Ravi asks for Asha's invoice and gets a 404."
+back = "Why 404 and not 403?"
+
+[[q]]
+level = 1
+ask = "What is SQL injection, and how do you prevent it for sure?"
+must = [["input becomes part of the command", 'input|text|command|part of|code'], ["parameters", 'parameter|prepared|placeholder|bind'], ["not by removing characters", 'not .*(filter|escape|remov|clean)|filter|escap|remov'], ["few rights limit the damage", 'right|privilege|read[- ]only|limit|damage']]
+model = "The program builds a command out of text, and the visitor writes ' OR 1=1 -- into the name field. Now the input is a part of the command, and they are logged in without a password. The sure way are parameters: the command and the values go to the database separately, so a value can never become a command. Removing quotes is not a solution, somebody always finds another character. Names of columns cannot be parameters, for these I use a fixed list. And the login of the application has few rights, so that a hole does less damage."
+back = "Does an ORM protect you completely?"
+
+[[q]]
+level = 3
+ask = "Your application fetches a picture from an address that the user types in. What can happen?"
+must = [["the server asks for things that only it can reach", 'ssrf|internal|inside|server .*(fetch|reach|ask)'], ["the metadata address gives the keys of the role", '169\.254|metadata|role|credential|key'], ["allow only what is known", 'allow|list|only|https'], ["a second lock", 'imdsv2|network|firewall|separate|redirect|few rights|hop']]
+model = "That is SSRF: the user makes my server ask for something that only the server can reach, for example an internal admin page. On AWS the classic one is 169.254.169.254, where a server gets the keys of its own role. So I allow only known hosts, check the address after DNS, and do not follow redirects. IMDSv2 demands a token that a simple fetch cannot get, that is the second lock. The role has few rights, the third. Even better: the user uploads the file directly to S3, and I do not fetch anything."
+back = "Why is checking the text of the address not enough?"
+
+[[q]]
+level = 1
+ask = "How do you store passwords?"
+must = [["not at all in plain text or encrypted", 'plain|encrypt|never|not'], ["a slow hash made for it", 'argon2|bcrypt|scrypt|pbkdf2|slow'], ["a salt for each", 'salt'], ["limits the tries", 'limit|tries|attempt|lock|slow down']]
+model = "Best not at all: a login through the company account means that I have no passwords. If I must, then only as a hash made for passwords, Argon2, scrypt or bcrypt. These are slow on purpose: a graphics card tries billions of MD5 per second, but only a few thousand of these. Each has its own salt, so that the same password looks different for two people. Not encrypted, because whoever has the key has all of them. The login limits the tries, and says the same whether the name or the password was wrong."
+back = "How do you move from MD5 to Argon2 without asking everybody?"
+
+[[q]]
+level = 2
+ask = "What does \"least privilege\" look like in practice on AWS?"
+must = [["roles instead of keys", 'role|key'], ["exact actions on exact things", 'action|resource|exact|star|\*|only'], ["how you find out what is needed", 'cloudtrail|access analyzer|start|used|last|log'], ["checked again regularly", 'again|regular|every|quarter|remove|review']]
+model = "Every program has its own role, and people log in for a few hours instead of having keys. In the policy there are the exact actions on the exact resource: s3:PutObject on this bucket and this folder, not s3:* on a star. I begin with nothing and add what the error messages demand, or I look with Access Analyzer what was really used. Every quarter we remove what nobody has used for 90 days. In my incident exercise the stolen key could read one bucket, and that made a disaster into a bad day."
+back = "Developers say that this slows them down. What do you answer?"
+
+[[q]]
+level = 2
+ask = "A big client sends you a security questionnaire with forty questions. How do you deal with it?"
+must = [["honest answers", 'honest|true|not lie|no .*lie|yes .*no'], ["evidence", 'evidence|proof|show|screenshot|report|link'], ["gaps with a date", 'gap|date|plan|until|not yet'], ["the right people answer", 'who|security|lawyer|legal|colleague|team|sign']]
+model = "I take it seriously, because it decides if we get the contract. Every answer is true, because it becomes a part of the contract. Where we say yes, I add the evidence: a report, a setting, the date of the last restore test. Where the answer is \"not yet\", I write it, with what we do instead today and by when it will be done. Security people trust a list with three honest gaps more than forty times yes. Questions about law go to a lawyer. And I keep the answers, because the next client asks 35 of the same questions."
+back = "Sales asks you to write \"yes\" where it is not true. What do you do?"
+
+[[q]]
+level = 2
+ask = "Which logs do you need so that you can find out later what an attacker did?"
+must = [["who did what, when, from where", 'who|when|what|where|address'], ["in the cloud account and in the application", 'cloudtrail|application|access|database'], ["where the attacker cannot delete them", 'delete|other account|separate|another|protect|locked'], ["long enough, without secrets", 'days|month|year|long|password|secret|personal']]
+model = "Who did what, when and from where. For the account that is CloudTrail in all regions, for the application the logins, the refused ones too, and every access to customer data with the name of the person. They go to another place, best another account, because the first thing an attacker tries is to switch the logs off. The clocks must agree. In India the rules of CERT-In ask for 180 days. What does not belong in there: passwords, tokens, card numbers. And I try once to answer a question with them, because otherwise I only find out in the emergency what is missing."
+back = "How do you notice something at all, before the bill comes?"

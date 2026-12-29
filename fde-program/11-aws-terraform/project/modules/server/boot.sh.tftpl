@@ -1,0 +1,44 @@
+#!/bin/bash
+# The first start of the server. Log: /var/log/cloud-init-output.log
+set -euxo pipefail
+export DEBIAN_FRONTEND=noninteractive HOME=/root
+%{ if hours_until_off > 0 ~}
+cat > /etc/systemd/system/off-later.service <<END
+[Unit]
+Description=Switch this server off after ${hours_until_off} hours, so a forgotten lab does not eat your credits
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/shutdown -h +${hours_until_off * 60}
+[Install]
+WantedBy=multi-user.target
+END
+systemctl enable --now off-later
+%{ endif ~}
+apt-get update
+apt-get install -y curl python3-boto3
+mkdir -p /opt/meridian
+base64 -d > /opt/meridian/release.py <<< '${release_script}'
+cat > /opt/meridian/release.sh <<END
+#!/bin/bash
+# /opt/meridian/release.sh NUMBER
+export REGION=${region} PREFIX=${prefix}
+exec flock /run/meridian-release.lock python3 /opt/meridian/release.py "\$1"
+END
+chmod 755 /opt/meridian/release.sh
+
+curl -sSfL --retry 5 -o /root/install-k3s.sh "https://raw.githubusercontent.com/k3s-io/k3s/${replace(k3s_version, "+", "%2B")}/install.sh"
+INSTALL_K3S_VERSION='${k3s_version}' bash /root/install-k3s.sh server --write-kubeconfig-mode 600 --secrets-encryption
+for i in $(seq 60); do k3s kubectl get node "$(hostname)" && break; sleep 2; done
+
+# Did an older server run a release already? Then this one takes over its work.
+current=$(python3 - <<END
+import boto3
+ssm = boto3.client("ssm", region_name="${region}")
+try:
+    print(ssm.get_parameter(Name="${prefix}/current-release")["Parameter"]["Value"])
+except ssm.exceptions.ParameterNotFound:
+    pass
+END
+)
+if [ -n "$current" ]; then /opt/meridian/release.sh "$current"; fi
+touch /var/log/meridian-ready

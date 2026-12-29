@@ -1,0 +1,50 @@
+topic = "Pipelines in Python"
+
+[[q]]
+level = 2
+ask = "Your nightly job stops in the middle. What happens when somebody starts it again?"
+must = [["it may run twice without damage", 'idempotent|twice|same result|again|upsert'], ["it remembers how far it came", 'checkpoint|watermark|remember|where it stopped|position'], ["data and position are saved together", 'transaction|together|same commit|at once']]
+model = "Nothing bad, and that is the most important property of the job. Every record is written with an upsert, so the same record twice gives the same result. The position up to which I have read is saved in the same transaction as the data, so they can never disagree. If the job dies in batch 40, batches 1 to 39 are there, and the next start goes on with 40. I test this by killing it in the middle, not by hoping."
+back = "What if the position is saved first and the data afterwards?"
+
+[[q]]
+level = 1
+ask = "You have to process a file that is bigger than the memory of the server. How?"
+must = [["piece by piece", 'stream|generator|yield|batch|chunk|line by line|piece'], ["never everything in a list", 'not .*(list|memory|at once)|never|without loading|constant|stays the same|loads everything|only one'], ["writes in portions too", 'write|insert|portion|commit|batch']]
+model = "I read it as a stream: a generator that yields one record after the other, and I collect 500 of them, check them, write them and forget them. So the memory stays the same for a thousand and for a hundred million lines. The mistake is one innocent list() or read() in the middle, because that loads everything. Writing in batches also makes it much quicker than one insert per line."
+back = "How do you prove that the memory stays constant?"
+
+[[q]]
+level = 2
+ask = "Two hundred of twelve thousand records are broken. What does your pipeline do with them?"
+must = [["puts them aside with a reason", 'quarantine|aside|separate|reason'], ["goes on with the good ones", 'good (ones?|records?|orders?|data)|rest|go on|continue|others'], ["stops when there are too many", 'too many|percent|limit|threshold|stop'], ["somebody hears about it", 'tell|report|mail|alert|owner|list']]
+model = "The good ones go on, the broken ones go to a quarantine table with the original line and the reason, for example \"total does not match the lines\". Nothing disappears: loaded plus quarantined is always equal to what we read. If more than five percent are broken, the job stops, because then the source has changed and not the data. And the person who can repair it gets the list, sorted by reason, because at Meridian 98 of 238 came from one single cause."
+back = "Would you repair some of them automatically?"
+
+[[q]]
+level = 2
+ask = "Which errors do you retry, and which not?"
+must = [["temporary ones", 'temporar|timeout|network|connection|503|busy|deadlock'], ["never wrong data or a wrong password", 'password|wrong|valid|40[013]|bug|permission'], ["waits longer each time, with some chance", 'backoff|longer|double|exponential|jitter|random'], ["gives up at some point", 'give up|limit|max|after \w+ tries|times']]
+model = "I retry what can be better in a moment: a timeout, a lost connection, a 503. I do not retry what stays wrong: a wrong password, a missing right, a broken record. A wrong password five times only locks the account. Between the tries I wait longer each time, with a bit of random time, so that a hundred programs do not come back in the same second. And after five tries I give up loudly, because a job that tries forever looks healthy from outside."
+back = "What do you have to know about the operation before you may repeat it?"
+
+[[q]]
+level = 3
+ask = "You load only what has changed since last night, by the column \"changed at\". What can go wrong?"
+must = [["several rows with the same time", 'same (time|second|value)|equal|tie'], ["changes that appear later than their time stamp", 'late|commit|open transaction|transaction|visible|after'], ["clocks", 'clock|time zone|daylight|summer'], ["a better mark or some overlap", 'rowversion|row version|sequence|overlap|number|few minutes|deleted']]
+model = "Several rows can have the same time, and with \"greater than\" I lose the second half of them. A transaction that began at 23:59 and is committed at 00:01 shows an old time stamp that I have already passed. Clocks jump, and with daylight saving one hour exists twice. So I prefer a number that the database gives itself, like rowversion in SQL Server, or I read with a few minutes of overlap and write with an upsert. And deleted rows never show up at all, for these I compare the counts."
+back = "How do you find deleted rows?"
+
+[[q]]
+level = 2
+ask = "How do you test a data pipeline?"
+must = [["small tests for the rules", 'unit|rule|small|function'], ["one test from the beginning to the end", 'end[- ]to[- ]end|whole|complete|from .* to'], ["errors that you put in yourself", 'planted|put in|known|on purpose|truth'], ["runs it twice or kills it", 'twice|again|kill|interrupt|stop']]
+model = "The rules, like cleaning a phone number, get many small unit tests, also with values that I did not think of, for example with Hypothesis. Then one end-to-end test with a small database in which I planted errors on purpose. Because I know the truth, I can check that exactly these errors are found, and no good order is thrown away. And I run it twice, and I kill it in the middle, because that is what happens in real life."
+back = "Would you use the real data of the client for tests?"
+
+[[q]]
+level = 1
+ask = "How do you prove to a finance person that all orders have arrived?"
+must = [["counts", 'count|number of|how many'], ["sums of money", 'sum|total|amount|money'], ["explains the difference", 'difference|quarantine|reject|loaded plus|explain'], ["does it every night", 'every (night|day|run)|each run|automatic|report']]
+model = "With two numbers that they know themselves: the number of orders and the sum of the money, for each day, from the old system and from ours. What we read must be equal to loaded plus quarantined, and every difference has a list with a reason. The job does this comparison every night and writes it into the report, so nobody has to believe me. When Grace sees that her own total appears there, the discussion is over."
+back = "The sums differ by one rupee. Do you look for it?"

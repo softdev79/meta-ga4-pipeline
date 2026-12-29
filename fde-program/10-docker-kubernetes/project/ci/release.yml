@@ -1,0 +1,34 @@
+# A sample. It does nothing here. To use it, copy it to .github/workflows/release.yml of your repository.
+# Every push to main: test, build, send the images to GitHub's registry, and write the new version into Git. Flux does the rest.
+name: Release
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**/k8s/overlays/registry/**", "**.md"]
+permissions: {contents: read}                       # the workflow gets as few rights as possible ...
+concurrency: {group: release}                       # and never two releases at the same time
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - run: |
+          cd "$(dirname "$(git ls-files '*03-platform-backend/project/pytest.ini')")"
+          python3 -m venv /tmp/venv && /tmp/venv/bin/pip install -q -r requirements.txt && /tmp/venv/bin/pytest -q
+  release:
+    needs: test                                     # no release with a red test
+    runs-on: ubuntu-latest
+    permissions: {contents: write, packages: write} # ... and more only where it is needed
+    steps:
+      - uses: actions/checkout@v6
+      - name: Log in to GitHub's registry
+        run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+        env: {TOKEN: "${{ secrets.GITHUB_TOKEN }}"} # GitHub makes this key for every run and throws it away afterwards
+      - name: Build, send, write down the version
+        run: |
+          cd "$(dirname "$(git ls-files '*10-docker-kubernetes/project/build.sh')")"
+          REPO="ghcr.io/$GITHUB_REPOSITORY_OWNER/meridian" ci/release.sh
+          git config user.name "release robot"
+          git config user.email "release-robot@users.noreply.github.com"
+          git commit -am "Release $(git rev-parse --short=10 HEAD)" && git push

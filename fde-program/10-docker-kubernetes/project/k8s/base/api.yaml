@@ -1,0 +1,60 @@
+# The backend. At least two copies, so that a crash or a release does not stop the shop.
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: api, labels: {app: api}}
+spec:
+  # There is no "replicas" here on purpose. The autoscaler below decides (2 to 6). A number here would undo its decision at every release.
+  revisionHistoryLimit: 5
+  selector: {matchLabels: {app: api}}
+  strategy: {rollingUpdate: {maxUnavailable: 0, maxSurge: 1}}   # first start a new copy, only then stop an old one
+  template:
+    metadata: {labels: {app: api}}
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      securityContext: {runAsNonRoot: true, seccompProfile: {type: RuntimeDefault}}
+      topologySpreadConstraints:                               # two copies on the same server die together
+        - {maxSkew: 1, topologyKey: kubernetes.io/hostname, whenUnsatisfiable: ScheduleAnyway, labelSelector: {matchLabels: {app: api}}}
+      containers:
+        - name: api
+          image: meridian/backend
+          ports: [{containerPort: 8000}]
+          envFrom: [{configMapRef: {name: settings}}]
+          env:
+            - {name: POSTGRES_PASSWORD, valueFrom: {secretKeyRef: {name: meridian, key: POSTGRES_PASSWORD}}}
+            - {name: MERIDIAN_DATABASE_URL, value: "postgresql+psycopg://meridian:$(POSTGRES_PASSWORD)@db/meridian"}
+            - {name: MERIDIAN_JWT_SECRET, valueFrom: {secretKeyRef: {name: meridian, key: JWT_SECRET}}}
+            - {name: MERIDIAN_WEBHOOK_SECRET, valueFrom: {secretKeyRef: {name: meridian, key: WEBHOOK_SECRET}}}
+            - {name: MERIDIAN_RELAY_SECONDS, value: "0.2"}       # how often the backend looks for news for the dashboards
+          startupProbe: {httpGet: {path: /healthz, port: 8000}, periodSeconds: 1, failureThreshold: 60}
+          readinessProbe: {httpGet: {path: /readyz, port: 8000}, periodSeconds: 3, timeoutSeconds: 2}      # no: send me no visitors now
+          livenessProbe: {httpGet: {path: /healthz, port: 8000}, periodSeconds: 10, timeoutSeconds: 3}     # no: restart me. It must not ask the database!
+          lifecycle: {preStop: {sleep: {seconds: 5}}}          # keep working until everybody has heard that we are leaving
+          resources: {requests: {cpu: 150m, memory: 160Mi}, limits: {memory: 320Mi}}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          volumeMounts: [{name: tmp, mountPath: /tmp}]
+      volumes: [{name: tmp, emptyDir: {}}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: api}
+spec:
+  selector: {app: api}
+  ports: [{port: 8000}]
+---
+# More work, more copies. The number is a share of requests.cpu above.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata: {name: api}
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: api}
+  minReplicas: 2
+  maxReplicas: 6
+  metrics: [{type: Resource, resource: {name: cpu, target: {type: Utilization, averageUtilization: 70}}}]
+  behavior: {scaleDown: {stabilizationWindowSeconds: 120}}     # do not send people home after one quiet minute
+---
+# Somebody updates a server and wants to move all containers away? Never take the last copy.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: {name: api}
+spec: {minAvailable: 1, selector: {matchLabels: {app: api}}}

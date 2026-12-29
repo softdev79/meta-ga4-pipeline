@@ -1,0 +1,224 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  Module 2 lab. A private landing bucket for nightly exports, a small function that checks every file as it
+  arrives, and a morning check that shouts when a file never came. Everything here stays inside free usage.
+
+Parameters:
+  AlertEmail:
+    Type: String
+    Description: Where alerts go. AWS sends one confirmation mail first; click the link in it.
+    AllowedPattern: "[^@\\s]+@[^@\\s]+\\.[^@\\s]+"
+  CheckTime:
+    Type: String
+    Default: cron(30 6 * * ? *)
+    Description: When to look for missing files (India time).
+
+Resources:
+  LandingBucket:
+    Type: AWS::S3::Bucket
+    DependsOn: LetS3CallTheFunction
+    Properties:
+      # The name is built by hand (not generated) so the permission below can mention it without a circular dependency.
+      BucketName: !Sub "meridian-landing-${AWS::AccountId}-${AWS::Region}"
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 }
+      PublicAccessBlockConfiguration:
+        { BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true }
+      LifecycleConfiguration:
+        Rules:
+          - { Id: forget-old-exports, Status: Enabled, ExpirationInDays: 30 }
+      NotificationConfiguration:
+        LambdaConfigurations:
+          - Event: s3:ObjectCreated:*
+            Function: !GetAtt Checker.Arn
+            Filter:
+              S3Key:
+                Rules:
+                  - { Name: prefix, Value: landing/ }
+                  - { Name: suffix, Value: .manifest.json }
+
+  OnlyEncryptedConnections:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref LandingBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Deny
+            Principal: "*"
+            Action: s3:*
+            Resource: [!GetAtt LandingBucket.Arn, !Sub "${LandingBucket.Arn}/*"]
+            Condition: { Bool: { "aws:SecureTransport": "false" } }
+
+  LetS3CallTheFunction:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !GetAtt Checker.Arn
+      Action: lambda:InvokeFunction
+      Principal: s3.amazonaws.com
+      SourceAccount: !Ref AWS::AccountId
+      SourceArn: !Sub "arn:${AWS::Partition}:s3:::meridian-landing-${AWS::AccountId}-${AWS::Region}"
+
+  Alerts:
+    Type: AWS::SNS::Topic
+    Properties:
+      Subscription:
+        - { Protocol: email, Endpoint: !Ref AlertEmail }
+
+  CheckerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{ Effect: Allow, Principal: { Service: lambda.amazonaws.com }, Action: "sts:AssumeRole" }]
+      ManagedPolicyArns: [!Sub "arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"]
+      Policies:
+        - PolicyName: only-what-it-needs
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub "arn:${AWS::Partition}:s3:::meridian-landing-${AWS::AccountId}-${AWS::Region}/landing/*"
+              - Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub "arn:${AWS::Partition}:s3:::meridian-landing-${AWS::AccountId}-${AWS::Region}/reports/*"
+              - Effect: Allow  # without ListBucket a missing file answers "access denied" instead of "not found"
+                Action: s3:ListBucket
+                Resource: !Sub "arn:${AWS::Partition}:s3:::meridian-landing-${AWS::AccountId}-${AWS::Region}"
+              - Effect: Allow
+                Action: sns:Publish
+                Resource: !Ref Alerts
+
+  Checker:
+    Type: AWS::Lambda::Function
+    Properties:
+      Runtime: python3.13
+      Architectures: [arm64]
+      Handler: index.handler
+      MemorySize: 256
+      Timeout: 60
+      Role: !GetAtt CheckerRole.Arn
+      Environment:
+        Variables:
+          TOPIC: !Ref Alerts
+          BUCKET: !Sub "meridian-landing-${AWS::AccountId}-${AWS::Region}"
+          ENTITIES: customers,products,stock,orders
+      Code:
+        ZipFile: |
+          import hashlib, json, os, urllib.parse, zlib
+          from datetime import datetime, timedelta, timezone
+          import boto3
+          from botocore.exceptions import ClientError
+
+          s3, sns = boto3.client("s3"), boto3.client("sns")
+          IST = timezone(timedelta(hours=5, minutes=30))
+
+
+          def handler(event, context):
+              if event.get("check") == "freshness":
+                  return freshness(event.get("day") or datetime.now(IST).date().isoformat())
+              keys = [urllib.parse.unquote_plus(r["s3"]["object"]["key"]) for r in event["Records"]]
+              return [inspect(key) for key in keys]
+
+
+          def inspect(manifest_key):
+              """Read the data file once, as a stream, and compare it with what the sender promised."""
+              promised = json.load(s3.get_object(Bucket=os.environ["BUCKET"], Key=manifest_key)["Body"])
+              folder = manifest_key.rsplit("/", 1)[0]
+              digest, unzip, rows, size = hashlib.sha256(), zlib.decompressobj(31), 0, 0
+              problems = []
+              try:
+                  body = s3.get_object(Bucket=os.environ["BUCKET"], Key=f"{folder}/{promised['file']}")["Body"]
+                  for chunk in body.iter_chunks(1 << 20):
+                      digest.update(chunk)
+                      size += len(chunk)
+                      rows += unzip.decompress(chunk).count(b"\n")
+              except ClientError as err:
+                  problems.append(f"data file could not be read: {err.response['Error']['Code']}")
+              except zlib.error as err:
+                  problems.append(f"data file is damaged: {err}")
+              if not problems and digest.hexdigest() != promised["sha256"]:
+                  problems.append("checksum is different, so the file changed on the way")
+              if not problems and rows != promised["rows"]:
+                  problems.append(f"expected {promised['rows']} rows, found {rows}")
+              report = {"manifest": manifest_key, "ok": not problems, "rows": rows, "bytes": size, "problems": problems}
+              s3.put_object(Bucket=os.environ["BUCKET"], Key=manifest_key.replace("landing/", "reports/", 1), Body=json.dumps(report))
+              print(json.dumps(report))
+              if problems:  # bad data is a message to a person, not a crash: raising would only make Lambda try again
+                  alert("Meridian export rejected", f"{manifest_key}\n- " + "\n- ".join(problems))
+              return report
+
+
+          def freshness(day):
+              """An export that never ran raises no error anywhere. Somebody has to notice the silence."""
+              missing = []
+              for entity in os.environ["ENTITIES"].split(","):
+                  try:
+                      s3.head_object(Bucket=os.environ["BUCKET"], Key=f"landing/{entity}/dt={day}/{entity}.manifest.json")
+                  except ClientError:
+                      missing.append(entity)
+              if missing:
+                  alert("Meridian export missing", f"No export for {day}: {', '.join(missing)}")
+              print(json.dumps({"day": day, "missing": missing}))
+              return {"day": day, "missing": missing}
+
+
+          def alert(subject, message):
+              sns.publish(TopicArn=os.environ["TOPIC"], Subject=subject, Message=message)
+
+  CheckerLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${Checker}"
+      RetentionInDays: 7
+
+  MorningCheckRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{ Effect: Allow, Principal: { Service: scheduler.amazonaws.com }, Action: "sts:AssumeRole" }]
+      Policies:
+        - PolicyName: call-the-checker
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement: [{ Effect: Allow, Action: "lambda:InvokeFunction", Resource: !GetAtt Checker.Arn }]
+
+  MorningCheck:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Description: Did last night's files arrive?
+      ScheduleExpression: !Ref CheckTime
+      ScheduleExpressionTimezone: Asia/Kolkata
+      FlexibleTimeWindow: { Mode: "OFF" }
+      Target:
+        Arn: !GetAtt Checker.Arn
+        RoleArn: !GetAtt MorningCheckRole.Arn
+        Input: '{"check": "freshness"}'
+
+  CheckerIsBroken:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: The checker itself crashed, so nobody is checking the files.
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions: [{ Name: FunctionName, Value: !Ref Checker }]
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref Alerts]
+
+Outputs:
+  Bucket:
+    Value: !Ref LandingBucket
+  UploadTonight:
+    Value: !Sub "python -m meridian_ingest export --bucket ${LandingBucket}"
+  ReadTheReports:
+    Value: !Sub "aws s3 cp s3://${LandingBucket}/reports/ - --recursive"
+  RunTheMorningCheckNow:
+    Value: !Sub "aws lambda invoke --function-name ${Checker} --cli-binary-format raw-in-base64-out --payload '{\"check\":\"freshness\"}' /dev/stdout"

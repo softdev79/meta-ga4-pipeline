@@ -1,0 +1,57 @@
+topic = "AWS and Terraform"
+
+[[q]]
+level = 2
+ask = "What is in the state file of Terraform, and how do you treat it?"
+must = [["it connects the text with the real things", 'connect|map|real|which|knows'], ["there can be secrets in it", 'secret|password|plain'], ["shared, encrypted, with older versions", 'bucket|s3|remote|encrypt|version'], ["only one person at a time", 'lock|one person|same time|two people']]
+model = "It is Terraform's memory: which line in my text belongs to which real thing in AWS. Without it Terraform would build everything a second time. It can contain passwords in plain text, so it never goes into Git. It lies in an S3 bucket, encrypted, with versions, and only few people may read it. A lock prevents two people from changing something at the same time. I also keep secrets out of it where I can, with write-only arguments. And I never edit it by hand, there are commands for that."
+back = "Somebody deleted the state. What now?"
+
+[[q]]
+level = 2
+ask = "Somebody has changed a setting in the AWS console. Terraform does not know about it. What do you do?"
+must = [["the plan shows the difference", 'plan|drift|differ|shows'], ["asks why before undoing it", 'why|ask|who|reason'], ["takes it over or undoes it", 'take|undo|import\b|into the code|write it|adopt|overwrite'], ["makes it harder next time", 'right|read[- ]only|permission|check|prevent|nightly']]
+model = "The next plan shows it as a difference. Before I press apply and undo it, I ask who did it and why, because it was probably somebody at two in the morning who saved the shop. If it was right, I write it into the code until the plan is empty. If not, apply brings the old state back. Then I look at the cause: with rights to only read in the console, and a real way for emergencies, it happens less often. A plan every night tells me about it before the next release does."
+back = "When would you use ignore_changes?"
+
+[[q]]
+level = 3
+ask = "How does your build server on GitHub get into AWS without a stored key?"
+must = [["GitHub signs who is asking", 'oidc|sign|token|identity'], ["AWS gives a role for a short time", 'role|short|hour|minutes|temporar'], ["only this repository and this branch", 'repository|branch|condition|subject|environment'], ["why stored keys are bad", 'key|leak|stolen|never|expire|rotate']]
+model = "With OIDC. GitHub gives every run a signed ticket: I am repository X, branch main. AWS trusts GitHub's signature and gives a role for one hour, but only if the ticket fits the condition that I wrote, the exact repository and the environment, never with a star. So there is no key that could be stolen or forgotten for three years. The role may only do what a release needs. One trap: newer repositories have numbers in the subject, and a condition copied from an old blog does not fit any more."
+back = "What could an attacker do with a pull request?"
+
+[[q]]
+level = 2
+ask = "Draw the network for a small web shop on AWS and talk me through it."
+must = [["public and private parts", 'public|private'], ["two zones", 'zone|two|az'], ["the database is only reachable from the application", 'database|rds'], ["one entrance with TLS", 'cloudfront|load balancer|alb|tls|https'], ["a way out", 'nat|endpoint|out']]
+model = "One VPC over two availability zones, so that one building may burn. In each zone a public and a private subnet. Visitors come in through CloudFront or a load balancer, encrypted, and that is the only entrance. The application servers are private, and the database too, and its security group only accepts the group of the application, not addresses. For updates the servers get out through a NAT gateway, or cheaper through endpoints for S3 and ECR. Nobody needs SSH, Session Manager is enough. For a small shop I would say honestly that one NAT is enough at the beginning."
+back = "Which part of it costs money when nobody visits?"
+
+[[q]]
+level = 2
+ask = "Would you recommend Kubernetes to a client with four developers?"
+must = [["asks what they need", 'need|why|how many|which problem|better off'], ["names something simpler", 'ecs|fargate|lambda|app runner|simple|one server|compose'], ["the work of running it", 'upgrade|learn|people|time|effort|look after|hour|versions'], ["when it is worth it", 'when|if|many|services|teams|already|scale']]
+model = "Usually not. Four developers with three services are better off with ECS on Fargate, or even one well-kept server, because every hour for the cluster is missing in the product. EKS costs 73 dollars a month before the first server, but the real price is the work: three new versions a year, and somebody who understands it. I would say yes if they already know it, if there are many services with different needs, or if they have to run in several places. And I would write down what would change my mind, for example the tenth service."
+back = "They say their investors expect Kubernetes. And now?"
+
+[[q]]
+level = 2
+ask = "A client says: \"Our AWS bill is too high.\" How do you begin?"
+must = [["the biggest items first", 'biggest|largest|top|cost explorer|sort'], ["what nobody uses", 'unused|nobody|forgotten|idle|off|night|weekend|test'], ["the right size", 'size|smaller|measure|usage'], ["then discounts", 'saving|reserved|commit|promise|discount'], ["compares with the business", 'per order|per customer|value|business|revenue|too high compared']]
+model = "First I ask compared to what: cost per order is a better number than the bill. Then I sort by size, because usually three items are 80 percent. I look for what nobody uses: test systems at night, old disks, a NAT gateway for nothing. Then the sizes: most databases are asleep at five percent. Only at the end discounts, because a promise for one year on something that is too big freezes the mistake. And everything gets a tag with an owner, and a budget alarm, otherwise we meet again in six months."
+back = "Which saving would you advise against?"
+
+[[q]]
+level = 2
+ask = "How does your application get its database password?"
+must = [["from a store for secrets", 'parameter store|secrets? manager|vault|store'], ["with its role, not with a key", 'role|identity'], ["not in Git, not in the image", 'git|image|code|env file'], ["can be changed without a big release", 'rotat|change|new password|renew']]
+model = "It lies encrypted in Parameter Store or Secrets Manager, created there by the machine, and no person has ever seen it. The server has a role that may read exactly this one parameter. So it is not in Git, not in the image and not in the state file of Terraform. Changing it is a normal step: new password, set it in the database, restart the copies one after the other. I did it in my project while visitors came, 23 seconds and no error. The best password is the one that does not exist, so where possible I use IAM login."
+back = "Who can read it, and how do you know that?"
+
+[[q]]
+level = 3
+ask = "You have to rename a column in a table, and the shop must stay open. How?"
+must = [["not in one step", 'step|not .*(once|one)|phases|several'], ["first add, write both", 'add|both|new column|expand'], ["copy the old data", 'copy|backfill|portion|batch|fill'], ["remove only when nobody reads it", 'remove|drop|last|nobody|later'], ["each step can be undone", 'back|undo|old version|each step|rollback']]
+model = "In several releases, because for a moment old and new programs run together. First I add the new column, that hurts nobody. Then a version that writes both and still reads the old one. Then I copy the old values in small portions. Then a version that reads the new one. And only days later, when nobody uses the old column any more, I remove it. After every step I can go back. A rename in one step is one line of SQL, and every old copy that is still running answers with errors."
+back = "How do you find out that nobody reads it any more?"

@@ -1,0 +1,4 @@
+# Meridian on EKS. For this one afternoon the database runs in the cluster again, so all we add is a kind of disk.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources: [../../../../10-docker-kubernetes/project/k8s/base, disks.yaml]

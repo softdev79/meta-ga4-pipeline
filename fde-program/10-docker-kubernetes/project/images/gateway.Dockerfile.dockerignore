@@ -1,0 +1,6 @@
+*
+!08-enterprise-ai-architecture/project/gateway
+!08-enterprise-ai-architecture/project/evals
+!08-enterprise-ai-architecture/project/*.json
+!10-docker-kubernetes/project/images/requirements
+**/__pycache__

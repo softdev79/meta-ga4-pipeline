@@ -1,0 +1,20 @@
+# Where is the truth? In this branch of this repository.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata: {name: meridian, namespace: flux-system}
+spec:
+  interval: 1m                    # look for a new commit every minute
+  url: REPOSITORY
+  ref: {branch: BRANCH}
+---
+# What should be done with it? Apply this folder, and correct every difference.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata: {name: meridian, namespace: flux-system}
+spec:
+  interval: 2m                    # and compare the cluster with Git every two minutes, also without a new commit
+  sourceRef: {kind: GitRepository, name: meridian}
+  path: FOLDER
+  prune: true                     # a file that was deleted in Git is deleted in the cluster, too
+  wait: true                      # "Ready" only when all containers really run
+  timeout: 3m

@@ -1,0 +1,10 @@
+# The same wish for Argo CD, the other well-known GitOps tool. It has a beautiful web page, and needs about 1 GB of memory.
+# This file is only here so that you can compare. The labs use Flux.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata: {name: meridian, namespace: argocd}
+spec:
+  project: default
+  source: {repoURL: REPOSITORY, targetRevision: BRANCH, path: FOLDER}
+  destination: {server: https://kubernetes.default.svc, namespace: meridian}
+  syncPolicy: {automated: {prune: true, selfHeal: true}}

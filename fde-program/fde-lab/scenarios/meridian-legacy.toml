@@ -1,0 +1,182 @@
+title = "The locked room"
+client = "Meridian Retail"
+belongs_to = "Module 1"
+minutes = 60
+data = "locked_room"
+brief = """
+E-mail from Priya Raman, VP Operations:
+"Welcome to Meridian! In one sentence: I cannot see my own orders. I get an Excel sheet once a day, and by then it is old. I want one screen with all orders of our three warehouses. All the data is in the old system, Harish will give you access. Can you show me something on Friday? Priya"
+"""
+conflict = [["h-clean", "a-date"]]
+
+[[person]]
+id = "priya"
+name = "Priya Raman"
+role = "VP Operations, your sponsor"
+mood = "direct and friendly, thinks in customers and money"
+minutes = 24
+hello = "Hi! I have twenty minutes, then the board. How can I help you?"
+lost = "That is a question for Harish or Arjun, I think. Ask me about customers, money and decisions."
+polite = "A screen, an app, whatever you like. You are the expert. I just want it to work."
+nothing_else = "No, that is all I know. Talk to the people in the warehouse!"
+fact = [
+  { id = "p-late", weight = 2, ask = "today notice find out problem stuck excel sheet morning screen orders see", question = "How do you find out today that something went wrong with an order?", short = "Yes, but too late.", text = "At nine in the morning I get an Excel sheet. By then I am looking at yesterday. When a parcel is stuck, I hear it from an angry customer, not from us." },
+  { id = "p-cost", weight = 3, ask = "cost money late expensive voucher lose customers october price", question = "What does a late order cost you?", short = "Yes, it costs us a lot.", text = "In October 420 orders left more than two days late. Every one of these customers got a voucher of 300 rupees, and about one in ten never came back." },
+  { id = "p-date", weight = 2, ask = "deadline sale black friday until finish ready time plan important", question = "When does this have to be ready, and why then?", short = "Soon!", text = "In ten weeks the big sale begins. In the last two weeks before it nobody may change anything in our systems. So whatever you do, it has to be stable by then." },
+  { id = "p-decide", weight = 3, ask = "decide decision approve sign say data permission allowed responsible", question = "Who has to say yes before we may use the data?", short = "I decide about the project.", text = "I decide about the project and the money. But for anything with customer data you need Meera's yes, and she does not give it quickly. Go to her in your first week." },
+  { id = "p-before", weight = 3, hidden = true, ask = "earlier tried agency past last happened previous", question = "What else should I have asked you?", short = "Yes, once.", text = "Somebody tried this before you. An agency, last year. They wanted to replace the whole old system, took eight months and delivered nothing. Harish has not forgotten it." },
+]
+
+[[person]]
+id = "harish"
+name = "Harish Iyer"
+role = "Head of Infrastructure, owns the old database"
+mood = "careful, polite, a little tired of consultants"
+minutes = 27
+hello = "Good morning. I hope you do not want the administrator password."
+lost = "I only look after the machines. How the warehouse works, you have to ask Arjun."
+polite = "Everybody who comes here wants to build something. Fine. But not on my server."
+nothing_else = "You could ask how often I am called at night. But no, that was everything."
+fact = [
+  { id = "h-old", weight = 2, ask = "old system server version support run depend shops stop", question = "What runs on the old system, and what happens if it stops?", short = "It is old, yes.", text = "MRDSQL01 is a SQL Server 2014. Microsoft stopped the support in July 2024. It runs the tills of 42 shops, the three warehouses and the invoices. If it stops, everything stops." },
+  { id = "h-window", weight = 3, ask = "busy load quiet night time hour backup read slow disturb", question = "When is the database quiet enough to read from it?", short = "It is busy, yes.", text = "During the day it is at its limit. From one to four in the night it makes its backup and its sums. The only quiet hours are from eleven in the evening until one. If you read much, read it then." },
+  { id = "h-fire", weight = 3, ask = "firewall network access reach connect internet port open door outside inside cloud program allowed", question = "How can a program reach the database, and what is not allowed?", short = "It is behind the firewall, and it stays there.", text = "The database stays behind the firewall. No door from the internet, not for one minute. A program inside our network may read and send something out. Nobody comes in." },
+  { id = "h-account", weight = 2, ask = "account login password rights user role admin administrator permission", question = "Which login would you give me, and what may it do?", short = "You will get one.", text = "You get a login that may read a handful of views, and nothing else. The agency asked for the administrator password on the second day. I said no, and I would say it again." },
+  { id = "h-clean", weight = 2, ask = "data quality clean wrong mistake error correct check valid good", question = "How good is the data in the database?", short = "The data is fine.", text = "The data is clean. We have checks in the program since 2016. You will not find much." },
+  { id = "h-team", weight = 1, hidden = true, ask = "team people holiday alone colleague", question = "Is there anything else I should know?", short = "We are a small team.", text = "We are two people. In the week of the festival I am away, and then nobody here can help you. Plan for that." },
+]
+
+[[person]]
+id = "arjun"
+name = "Arjun Mehta"
+role = "Warehouse Operations Manager"
+mood = "quick and friendly, stands in a loud hall while he talks"
+minutes = 27
+hello = "Hello! Sorry, it is loud here. We can walk and talk."
+lost = "No idea, that is computer stuff. Ask me how we work."
+polite = "Yes yes, sounds good. Will it be there before the sale?"
+nothing_else = "Come at six in the morning, then you understand everything."
+fact = [
+  { id = "a-day", weight = 1, ask = "day pick list start normal process paper", question = "How does a normal day begin for you?", short = "It begins early.", text = "At six I print the pick list. When the system is slow, we write on paper and type everything in the evening. Then the numbers of the day are wrong until eight at night." },
+  { id = "a-date", weight = 3, ask = "date wrong mistake type typed hand bhiwandi scanner data quality error clean", question = "Where do wrong data come from?", short = "Mistakes? Sure, there are some.", text = "In Bhiwandi we type the date by hand, because the scanner is too old. I have seen a 31st of February, and I have seen \"tomorrow\"." },
+  { id = "a-excel", weight = 3, show = true, ask = "excel sheet colour yellow list desk", question = "Can you show me how you work with the late orders?", short = "We have our own list. Hard to explain.", text = "Look, this Excel sheet is our real system. Yellow means the customer has called. Red means the lorry is gone. Nobody else knows these colours, only Ramesh and I." },
+  { id = "a-peak", weight = 1, ask = "sale peak black friday week many different holiday", question = "What is different in the week of the big sale?", short = "Everything is different then.", text = "In the sale week we have three shifts and forty extra people. And the old system needs half a minute for one page. Then we work with paper only." },
+  { id = "a-need", weight = 3, ask = "need help useful decide screen lorry truck leave late know morning most important", question = "What do you need to know first in the morning to do your work?", short = "It would help, yes.", text = "I do not need a beautiful screen. I need to know which orders will be late today, and I need it before eleven, because the lorry leaves at two. Ten lines are enough." },
+]
+
+[[person]]
+id = "meera"
+name = "Meera Nair"
+role = "Information Security and Compliance"
+mood = "exact and polite, wants everything in writing"
+minutes = 21
+hello = "Good morning. Before we begin: is anybody already looking at customer data?"
+lost = "That is not my area. Ask me what you may do with the data, and what not."
+polite = "You may build what you like, as soon as I know which data it touches."
+nothing_else = "No. But thank you for asking, most people do not."
+fact = [
+  { id = "m-pii", weight = 3, ask = "customer personal privacy name phone address allowed rule use", question = "What are your rules for customer data?", short = "There are rules, yes.", text = "Names, phone numbers and addresses are personal data. You may use them if you tell me three things in writing: what for, for how long, and who can see them. Without that: no." },
+  { id = "m-where", weight = 2, ask = "where country india store stay cloud place region abroad", question = "Where may the data be stored?", short = "Not everywhere.", text = "Real customer data stays in a data centre in India. For tests with invented data I do not mind where it is." },
+  { id = "m-log", weight = 1, ask = "log record see looked access who audit prove year", question = "How do you want to see who looked at the data?", short = "I want to see it, yes.", text = "I want a list of who looked at customer data and when. For one year. I had to answer that question once, and I could not." },
+  { id = "m-mail", weight = 2, hidden = true, ask = "excel mail sheet risk", question = "Is there something that worries you and that nobody asks about?", short = "One thing, yes.", text = "The daily Excel sheet goes by e-mail to 31 people, with all phone numbers in it. I found out last month. If your project ends that, I am on your side." },
+]
+
+[[check]]
+question = "How many different orders have a date that nobody can read (empty, \"tomorrow\", 31st of February)?"
+answer = 39
+because = "All of them come from Bhiwandi, where people type the date by hand. Arjun told you, or could have told you."
+
+[[check]]
+question = "How many order numbers are in the file twice?"
+answer = 14
+because = "The export stopped in the middle and was started again. Every import has to survive that."
+
+[[check]]
+question = "In how many different ways is the warehouse Bhiwandi written?"
+answer = 4
+because = "BHI, BHIW, Bhiwandi, and \"bhi \" with a space at the end."
+
+[problem]
+must = [["who has the problem", 'priya|arjun|warehouse|operation|team|manager'], ["what happens", 'late|delay|stuck|next (day|morning)|yesterday|customer'], ["a number", '\d'], ["why it happens", 'because|since|only once|once a day|excel|old (system|database)|locked|firewall|by hand']]
+model = "Priya and Arjun see a stuck order only the next morning, because the data leaves the old system once a day as an Excel sheet. In October 420 orders left more than two days late. That cost 300 rupees per order in vouchers, and about one in ten of these customers."
+
+[[choice]]
+question = "How does the data get out of the locked room?"
+option = [
+  { text = "A small program inside Meridian's network reads only the new rows, in the quiet hours, and sends them out encrypted.", points = 3, because = "Nobody comes in from outside, and the old server does not notice you. Harish can say yes to this." },
+  { text = "Harish opens the firewall for the address of our cloud server, and only for that.", points = 0, because = "Harish says no. \"No door from the internet, not for one minute.\" You have lost two weeks and some trust." },
+  { text = "We copy the complete database every night at two o'clock.", points = 1, because = "At two the server makes its backup, and one copy a day is again yesterday's news." },
+  { text = "We replace the old system, then the problem is gone.", points = 0, because = "That is what the agency said last year. Harish leaves the room." },
+]
+
+[[choice]]
+question = "What does the first version show?"
+option = [
+  { text = "The orders that will be late today, one line for each, before eleven o'clock.", points = 3, because = "Arjun can still do something about it before the lorry leaves. That is worth more than any chart." },
+  { text = "A search over all orders of the last five years.", points = 1, because = "Nice for the archive. Nobody asked you for the past." },
+  { text = "A big screen for the board room with the turnover of the day.", points = 0, because = "The board likes it for one week. The orders are still late." },
+]
+
+[[choice]]
+event = "New message from Priya: \"I told the board that they will see it on Friday! And could it also show the stock of all 42 shops? That cannot be difficult.\""
+question = "What do you answer?"
+option = [
+  { text = "\"On Friday you see one warehouse with real orders and the late ones on top. The shops are a good second step, and I will write down what it needs.\"", points = 3, because = "A clear yes to the date, a clear no to the size, and the wish is not lost." },
+  { text = "\"Of course, we can do both.\"", points = 0, because = "On Friday you have two half things. And next week she asks for the third." },
+  { text = "\"No. That is not in the contract.\"", points = 1, because = "You are right, and she tells everybody that you are difficult. Say what is possible first." },
+]
+
+[[choice]]
+question = "What happens to an order with the date \"31/02/2026\"?"
+option = [
+  { text = "It goes to a separate list with the reason. Arjun gets the list every morning, and we count.", points = 3, because = "Nothing is lost, nothing is invented, and Bhiwandi learns where the mistakes happen." },
+  { text = "The program guesses the most likely date.", points = 0, because = "Now the date is wrong and looks right. That is worse than before." },
+  { text = "The import stops until all data is correct.", points = 1, because = "Honest, but because of 39 orders nobody sees the other 581." },
+]
+
+[[choice]]
+question = "Meera asks which customer data the screen will show."
+option = [
+  { text = "Order number, city and state. The phone number only after a click, and every click is written down.", points = 3, because = "Arjun can call a customer, and Meera can answer the question who looked. Both are happy." },
+  { text = "Everything. It is only for our own people.", points = 0, because = "31 people already get all phone numbers by e-mail. Meera wanted fewer of these places, not one more." },
+  { text = "No customer data at all.", points = 2, because = "Safe. But when a parcel is stuck, somebody has to call the customer. They will keep the Excel sheet for that." },
+]
+
+[[challenge]]
+who = "Daniel Fernandes, CTO"
+question = "Why should I believe that you will not slow down my 42 shops?"
+must = [["when you read", 'night|evening|hour|eleven|11|quiet|window'], ["how you limit it", 'read.?only|only (the )?(new|changed)|small|batch|portion|limit|few'], ["how you would notice, and stop", 'stop|switch|turn (it )?off|alarm|measure|watch|monitor|notice']]
+avoid = [["a promise that nobody can keep", '100 ?%|impossible|never (fail|slow|happen)|guarantee|no risk']]
+followup = { "when you read" = "And when does it run? At ten in the morning?", "how you limit it" = "How much do you read at once?", "how you would notice, and stop" = "And if it does get slow? Who notices it first, you or my shops?" }
+model = "We read only the new rows, in small portions, and only in the quiet hours between eleven and one. We measure how long each portion takes, and the program stops by itself when it gets slower than we agreed. Harish can switch it off with one command."
+
+[[challenge]]
+who = "Meera Nair, Information Security"
+question = "Somebody steals the password of your program. What happens then?"
+must = [["how little they can do", 'read.?only|only read|few|view|nothing else|limited|not (change|write|delete)'], ["how you find out", 'log|alarm|notice|see|record|watch|monitor|alert'], ["what you do then", 'change|rotate|switch|block|lock|new password|disable|revoke']]
+avoid = [["\"that cannot happen\"", "can(no|')t happen|impossible|never|nobody can"]]
+followup = { "how little they can do" = "Can they delete our orders with it?", "how you find out" = "And how do you find out? In a year, from the newspaper?", "what you do then" = "And then? What do you do in the first five minutes?" }
+model = "They could read a handful of views, nothing else, and only from inside your network. Every login is written down, and one from a new address raises an alarm. Then we switch the login off, make a new password and look in the log which rows were read."
+
+[[challenge]]
+who = "Priya Raman, VP Operations"
+question = "Tell me in two sentences what I will see on Friday. And please no computer words."
+must = [["Friday", 'friday'], ["the orders that will be late", 'late|delay|risk|stuck'], ["what is not there yet", 'only|not yet|first|one warehouse|later|next|without|the other|after']]
+avoid = [["computer words", '\bapi|database|pipeline|sync|schema|ingest|etl|sql|backend|frontend|cloud|server|query|dashboard component']]
+followup = { "Friday" = "And that is on Friday, yes?", "the orders that will be late" = "And what is on it?", "what is not there yet" = "All three warehouses?" }
+model = "On Friday you see the orders of Bhiwandi that will be late today, with the most urgent one on top, and Arjun can still save them. The other two warehouses come the week after."
+
+[[challenge]]
+who = "Grace Thomas, Finance Controller"
+question = "What does it cost every month, and what do we get for it?"
+must = [["an amount of money", '(₹|rupee|\brs\b|usd|\$|dollar|lakh)'], ["what it saves", 'save|less|fewer|voucher|late|back|instead'], ["how sure you are", 'about|around|estimate|assum|depend|first|measure|after|roughly|between']]
+followup = { "an amount of money" = "I did not hear an amount.", "what it saves" = "And what do we save?", "how sure you are" = "How sure are you about that number?" }
+model = "Running it costs about 5,000 rupees a month. The vouchers in October cost 126,000 rupees, for 420 late orders. If we save only every third of them, it pays for itself many times. After four weeks I will show you the real numbers."
+
+[[challenge]]
+who = "Harish Iyer, Head of Infrastructure"
+question = "The agency also had a nice plan. What is different this time?"
+must = [["the old system stays as it is", "not (touch|change|replace)|stay|leave|as it is|only read|read.?only|don't touch"], ["small steps", 'first|step|week|small|one warehouse|friday|then'], ["you can go back", 'switch|turn (it )?off|undo|go back|stop|without us|remove']]
+avoid = [["bad words about others", 'stupid|idiot|incompetent|they were bad|amateur']]
+followup = { "the old system stays as it is" = "And what do you change on my server?", "small steps" = "And how long until I see something?", "you can go back" = "And if it does not work? Do I have to live with it?" }
+model = "We do not change your system, we only read from it. You see something on Friday, with one warehouse, and after that we take one step every week. If you do not like it, you switch off one login and everything is as it was."

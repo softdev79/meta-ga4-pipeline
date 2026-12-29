@@ -1,0 +1,13 @@
+# The front door. k3s brings Traefik along, which reads this list and also passes WebSockets on.
+# The gateway and the partners are missing here on purpose: they are nobody's business outside.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata: {name: front-door}
+spec:
+  rules:
+    - http:
+        paths:
+          - {path: /api, pathType: Prefix, backend: {service: {name: api, port: {number: 8000}}}}
+          - {path: /copilot, pathType: Prefix, backend: {service: {name: copilot, port: {number: 8100}}}}
+          - {path: /agent, pathType: Prefix, backend: {service: {name: agent, port: {number: 8200}}}}
+          - {path: /, pathType: Prefix, backend: {service: {name: dashboard, port: {number: 8080}}}}

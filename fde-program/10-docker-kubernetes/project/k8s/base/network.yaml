@@ -1,0 +1,119 @@
+# Who may talk to whom. First: nobody with nobody. Then every allowed connection is one line that an auditor can read.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: nobody}
+spec: {podSelector: {}, policyTypes: [Ingress, Egress]}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: names}
+spec:                                       # everybody may ask the name server, otherwise "db" and "api" mean nothing
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}, podSelector: {matchLabels: {k8s-app: kube-dns}}}]
+      ports: [{protocol: UDP, port: 53}, {protocol: TCP, port: 53}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: to-api}
+spec:                                       # the front door, the agent, and the partners
+  podSelector: {matchLabels: {app: api}}
+  policyTypes: [Ingress]
+  ingress: [{from: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}, podSelector: {matchLabels: {app.kubernetes.io/name: traefik}}}, {podSelector: {matchLabels: {app: agent}}}, {podSelector: {matchLabels: {app: partners}}}], ports: [{protocol: TCP, port: 8000}]}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: to-dashboard}
+spec:                                       # only the front door
+  podSelector: {matchLabels: {app: dashboard}}
+  policyTypes: [Ingress]
+  ingress: [{from: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}, podSelector: {matchLabels: {app.kubernetes.io/name: traefik}}}], ports: [{protocol: TCP, port: 8080}]}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: to-copilot}
+spec:                                       # the front door and the agent
+  podSelector: {matchLabels: {app: copilot}}
+  policyTypes: [Ingress]
+  ingress: [{from: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}, podSelector: {matchLabels: {app.kubernetes.io/name: traefik}}}, {podSelector: {matchLabels: {app: agent}}}], ports: [{protocol: TCP, port: 8100}]}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: to-agent}
+spec:                                       # only the front door
+  podSelector: {matchLabels: {app: agent}}
+  policyTypes: [Ingress]
+  ingress: [{from: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}, podSelector: {matchLabels: {app.kubernetes.io/name: traefik}}}], ports: [{protocol: TCP, port: 8200}]}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: to-partners}
+spec:                                       # only the agent
+  podSelector: {matchLabels: {app: partners}}
+  policyTypes: [Ingress]
+  ingress: [{from: [{podSelector: {matchLabels: {app: agent}}}], ports: [{protocol: TCP, port: 8300}]}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: to-gateway}
+spec:                                       # only our two AI services
+  podSelector: {matchLabels: {app: gateway}}
+  policyTypes: [Ingress]
+  ingress: [{from: [{podSelector: {matchLabels: {app: copilot}}}, {podSelector: {matchLabels: {app: agent}}}], ports: [{protocol: TCP, port: 8400}]}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: to-db}
+spec:                                       # only the backend. Not the agent: it has to ask the backend, which checks every rule
+  podSelector: {matchLabels: {app: db}}
+  policyTypes: [Ingress]
+  ingress: [{from: [{podSelector: {matchLabels: {app: api}}}, {podSelector: {matchLabels: {app: prepare}}}], ports: [{protocol: TCP, port: 5432}]}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: from-api}
+spec:
+  podSelector: {matchLabels: {app: api}}
+  policyTypes: [Egress]
+  egress:
+    - {to: [{podSelector: {matchLabels: {app: db}}}], ports: [{protocol: TCP, port: 5432}]}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: from-prepare}
+spec:
+  podSelector: {matchLabels: {app: prepare}}
+  policyTypes: [Egress]
+  egress:
+    - {to: [{podSelector: {matchLabels: {app: db}}}], ports: [{protocol: TCP, port: 5432}]}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: from-copilot}
+spec:
+  podSelector: {matchLabels: {app: copilot}}
+  policyTypes: [Egress]
+  egress:
+    - {to: [{podSelector: {matchLabels: {app: gateway}}}], ports: [{protocol: TCP, port: 8400}]}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: from-agent}
+spec:
+  podSelector: {matchLabels: {app: agent}}
+  policyTypes: [Egress]
+  egress:
+    - {to: [{podSelector: {matchLabels: {app: api}}}], ports: [{protocol: TCP, port: 8000}]}
+    - {to: [{podSelector: {matchLabels: {app: copilot}}}], ports: [{protocol: TCP, port: 8100}]}
+    - {to: [{podSelector: {matchLabels: {app: partners}}}], ports: [{protocol: TCP, port: 8300}]}
+    - {to: [{podSelector: {matchLabels: {app: gateway}}}], ports: [{protocol: TCP, port: 8400}]}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: from-partners}
+spec:
+  podSelector: {matchLabels: {app: partners}}
+  policyTypes: [Egress]
+  egress:
+    - {to: [{podSelector: {matchLabels: {app: api}}}], ports: [{protocol: TCP, port: 8000}]}

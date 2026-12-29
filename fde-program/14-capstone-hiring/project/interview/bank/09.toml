@@ -1,0 +1,57 @@
+topic = "Linux, networks and scripts"
+
+[[q]]
+level = 2
+ask = "A colleague says: \"The website is down.\" How do you find the reason?"
+must = [["one layer after the other", 'step|layer|one after|first|then'], ["the name", 'dns|name|dig'], ["the way and the port", 'ping|route|port|connect|curl|firewall'], ["the program and its log", 'log|journal|process|service|status']]
+model = "First I check it myself, from another network, because sometimes only their Wi-Fi is down. Then one layer after the other: does the name give an address, with dig? Can I reach the port, with curl -v? \"Connection refused\" means that the server answers but no program listens. A timeout usually means a firewall or a missing route. Then on the server: is the service running, what does the journal say, is the disk full? I change nothing before I know which layer it is, and I write down what I saw."
+back = "What is the difference between \"refused\" and \"timed out\"?"
+
+[[q]]
+level = 1
+ask = "What do the file rights 640 mean, and when would you use them?"
+must = [["the owner may read and write", 'owner.{0,40}(write|6)'], ["the group may only read", 'group.{0,30}(read|4)'], ["nobody else", 'nobody|others? (get|have|nothing|can)|everybody else|the rest|nothing'], ["an example", 'secret|config|password|log|env|example']]
+model = "Three digits: owner, group, everybody else. 4 is read, 2 is write, 1 is execute, and you add them up. So 640 means that the owner may read and write, the group may read, and others get nothing. I use it for a configuration file with a password: root owns it and may change it, the group of the service may read it, and no other user of the server sees it. 777 is never the answer. It only means that I did not look for the real reason."
+back = "What does the x mean for a directory?"
+
+[[q]]
+level = 2
+ask = "What makes a subnet public or private?"
+must = [["the route to the internet", 'route|gateway|igw'], ["a private one gets out through NAT, but nobody gets in", 'nat|out|not .*in|from outside'], ["what belongs where", 'database|private|load balancer|only']]
+model = "Not its name, but its route table. A public subnet has a route to an internet gateway, and servers in it can have a public address. A private one has no such route. If its servers need updates, they go out through a NAT gateway: they can call out, but nobody can call in. The database and the application servers belong in private subnets, and only what has to be reached from outside, like a load balancer, in the public one. A NAT gateway costs about 33 dollars a month even when it does nothing, and small clients are surprised by that."
+back = "How many addresses does a /24 have?"
+
+[[q]]
+level = 2
+ask = "You get a fresh Linux server that will be reachable from the internet. What do you do in the first hour?"
+must = [["updates", 'update|patch'], ["login only with keys, not as root", 'key|root|password'], ["only the needed ports", 'firewall|port|security group'], ["as few rights as possible for the service", 'user|right|privilege|service'], ["logs and backups", 'log|backup|time|monitor']]
+model = "Updates first, and automatic security updates afterwards. Login only with keys, never as root, or better no open SSH port at all and Session Manager instead. The firewall lets in only what is needed, usually 443. The application gets its own user without a shell and without sudo. The clock is right, logs go to another place, and a backup runs, which I restore once. I do all this with a script, not by hand, because the next server has to be the same, and I let an audit script tell me what I forgot."
+back = "Which of these would you do first if you only had five minutes?"
+
+[[q]]
+level = 2
+ask = "What does \"set -euo pipefail\" at the beginning of a shell script do, and where does it bite you?"
+must = [["stops at an error", 'stop|error|fail|exit'], ["unknown variables are errors", 'unset|variable|unknown|empty|-u'], ["an error inside a pipe counts", 'pipe'], ["a case where it surprises you", 'grep|head|141|if|surpris|but|careful']]
+model = "-e stops the script when a command fails, -u when I use a variable that does not exist, so that rm -rf \"$DIR/\" does not become rm -rf /. And pipefail makes a pipe fail when any part of it fails, not only the last. It bites with commands for which failing is normal: grep that finds nothing ends the script. And \"find | head -5\" can end with 141, because head closes the pipe early. In my project that silently stopped an audit in the middle, and the report looked perfect."
+back = "How do you make sure that a script cleans up after itself?"
+
+[[q]]
+level = 1
+ask = "What happens when I type an address into the browser and press enter?"
+must = [["the name becomes an address", 'dns|address|name'], ["a connection, encrypted", 'tcp|connect|tls|certificate|encrypt'], ["a request and an answer", 'http|request|get|answer|response'], ["the server side", 'load balancer|server|cache|cdn|database|proxy']]
+model = "The browser asks DNS for the address that belongs to the name, usually from a cache. Then it opens a TCP connection to port 443, and TLS checks the certificate and agrees on a key. Now it sends the HTTP request, GET /. In front there is often a CDN that has the answer already. If not, a load balancer passes it to one of our servers, which perhaps asks a cache or the database. The browser gets HTML, reads it, and asks again for scripts, styles and pictures. If something is slow, I can say in which of these steps."
+back = "Where in this chain does HTTP/3 change something?"
+
+[[q]]
+level = 2
+ask = "A service under systemd keeps stopping and starting. How do you proceed?"
+must = [["looks at the state and the journal", 'journalctl|status|log'], ["looks at the exit code", 'exit|code|signal|memory|oom|137'], ["knows that restarting hides the reason", 'hide|restart|limit|reason|cause'], ["repairs the cause and tests it", 'repair|fix|cause|test|then']]
+model = "systemctl status shows me the last exit code and how often it was started, journalctl -u with the time shows the lines before it stopped. The first error is important, not the last. Code 137 or \"oom-kill\" means the memory. A missing file or right appears at once at the start. Restart=always is good against a rare crash, but it hides a permanent one, so I set a limit after which it stays down and an alarm comes. When I know the cause, I repair it, and I make it crash once on purpose to see that it comes back."
+back = "What would you put into the service file to protect the server from the service?"
+
+[[q]]
+level = 1
+ask = "When is a backup really a backup?"
+must = [["when it was restored once", 'restore|test|try|back again'], ["in another place", 'another|other (place|account|region)|separate|away'], ["older versions, not only the last", 'older|version|days|history|weeks'], ["the attacker cannot delete it", 'delete|attacker|ransom|locked|right|encrypt']]
+model = "When I have restored it at least once, and measured how long that took. Until then it is only a file with a nice name. It lies in another place than the original, best in another account, so that one stolen key cannot delete both. The server may add backups but not delete them. There are older ones too, because damaged data is often noticed after a week. And somebody gets an alarm when it did not run, because a backup that silently stopped in March is a classic."
+back = "How often do you test it?"

@@ -1,0 +1,5 @@
+*
+!06-agents-integration/project/agent
+!06-agents-integration/project/mocks
+!10-docker-kubernetes/project/images/requirements
+**/__pycache__

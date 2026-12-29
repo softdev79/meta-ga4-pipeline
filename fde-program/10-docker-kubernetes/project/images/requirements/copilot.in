@@ -1,0 +1,4 @@
+fastapi~=0.170
+uvicorn~=0.58
+PyJWT~=2.15
+boto3~=1.45

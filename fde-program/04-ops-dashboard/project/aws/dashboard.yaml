@@ -1,0 +1,142 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  FDE Module 4 lab. The dashboard as static files in a private S3 bucket, with CloudFront in front. CloudFront also passes
+  /api/* on to the Module 3 server, so the browser sees one website with one certificate and there is no CORS to set up.
+
+Parameters:
+  ApiDomain: {Type: String, Description: "Public DNS name of the Module 3 server. It changes after a stop and start."}
+  ApiFirewall: {Type: "AWS::EC2::SecurityGroup::Id", Description: Security group of the Module 3 server}
+  CloudFrontPrefixList: {Type: String, Description: The list of addresses that CloudFront uses to reach servers, AllowedPattern: "pl-[0-9a-f]+"}
+  CopilotDomain: {Type: String, Default: "", Description: "Module 5 - the address of the copilot function, without https"}
+  AgentDomain: {Type: String, Default: "", Description: "Module 6 - the address of the agent function, without https"}
+
+Conditions:
+  HasCopilot: !Not [!Equals [!Ref CopilotDomain, ""]]
+  HasAgent: !Not [!Equals [!Ref AgentDomain, ""]]
+
+Resources:
+  Files:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketEncryption: {ServerSideEncryptionConfiguration: [{ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}}]}
+      PublicAccessBlockConfiguration: {BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true}
+      OwnershipControls: {Rules: [{ObjectOwnership: BucketOwnerEnforced}]}
+      LifecycleConfiguration:
+        Rules: [{Id: unfinished-uploads, Status: Enabled, AbortIncompleteMultipartUpload: {DaysAfterInitiation: 1}}]
+  OnlyThisWebsiteMayRead:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref Files
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: CloudFrontReads
+            Effect: Allow
+            Principal: {Service: cloudfront.amazonaws.com}
+            Action: s3:GetObject
+            Resource: !Sub "${Files.Arn}/*"
+            Condition: {StringEquals: {"aws:SourceArn": !Sub "arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${Website}"}}
+          - Sid: NeverWithoutEncryption
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource: [!GetAtt Files.Arn, !Sub "${Files.Arn}/*"]
+            Condition: {Bool: {"aws:SecureTransport": "false"}}
+
+  # Deleting this stack also removes this rule, so the Module 3 server is closed again by itself.
+  LetCloudFrontIn:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: !Ref ApiFirewall
+      IpProtocol: tcp
+      FromPort: 8000
+      ToPort: 8000
+      SourcePrefixListId: !Ref CloudFrontPrefixList
+      Description: Only the servers of CloudFront
+
+  Signature:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub "${AWS::StackName}-files"
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+  SafeHeaders:
+    Type: AWS::CloudFront::ResponseHeadersPolicy
+    Properties:
+      ResponseHeadersPolicyConfig:
+        Name: !Sub "${AWS::StackName}-safe-headers"
+        SecurityHeadersConfig:
+          ContentSecurityPolicy:
+            ContentSecurityPolicy: "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+            Override: true
+          StrictTransportSecurity: {AccessControlMaxAgeSec: 31536000, Override: true}
+          ContentTypeOptions: {Override: true}
+          FrameOptions: {FrameOption: DENY, Override: true}
+          ReferrerPolicy: {ReferrerPolicy: same-origin, Override: true}
+
+  Website:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: Meridian Ops dashboard (FDE Module 4)
+        DefaultRootObject: index.html
+        HttpVersion: http2and3
+        PriceClass: PriceClass_200   # includes India; the cheapest class (100) would serve you from Europe or America
+        Origins:
+          - Id: files
+            DomainName: !GetAtt Files.RegionalDomainName
+            OriginAccessControlId: !Ref Signature
+            S3OriginConfig: {OriginAccessIdentity: ""}
+          - Id: api
+            DomainName: !Ref ApiDomain
+            CustomOriginConfig: {HTTPPort: 8000, OriginProtocolPolicy: http-only, OriginReadTimeout: 30}
+          - !If
+            - HasCopilot
+            - {Id: copilot, DomainName: !Ref CopilotDomain, CustomOriginConfig: {OriginProtocolPolicy: https-only, OriginSSLProtocols: [TLSv1.2]}}
+            - !Ref AWS::NoValue
+          - !If
+            - HasAgent
+            - {Id: agent, DomainName: !Ref AgentDomain, CustomOriginConfig: {OriginProtocolPolicy: https-only, OriginSSLProtocols: [TLSv1.2]}}
+            - !Ref AWS::NoValue
+        DefaultCacheBehavior:
+          TargetOriginId: files
+          ViewerProtocolPolicy: redirect-to-https
+          Compress: true
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6            # AWS managed: CachingOptimized
+          ResponseHeadersPolicyId: !Ref SafeHeaders
+        CacheBehaviors:
+          - PathPattern: /api/*
+            TargetOriginId: api
+            ViewerProtocolPolicy: https-only                              # a password must never travel unencrypted
+            AllowedMethods: [GET, HEAD, OPTIONS, PUT, PATCH, POST, DELETE]
+            CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad          # AWS managed: CachingDisabled
+            OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac   # AWS managed: AllViewerExceptHostHeader
+            ResponseHeadersPolicyId: !Ref SafeHeaders
+          - !If
+            - HasCopilot
+            - PathPattern: /copilot/*
+              TargetOriginId: copilot
+              ViewerProtocolPolicy: https-only
+              AllowedMethods: [GET, HEAD, OPTIONS, PUT, PATCH, POST, DELETE]
+              CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+              OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac
+              ResponseHeadersPolicyId: !Ref SafeHeaders
+            - !Ref AWS::NoValue
+          - !If
+            - HasAgent
+            - PathPattern: /agent/*
+              TargetOriginId: agent
+              ViewerProtocolPolicy: https-only
+              AllowedMethods: [GET, HEAD, OPTIONS, PUT, PATCH, POST, DELETE]
+              CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+              OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac
+              ResponseHeadersPolicyId: !Ref SafeHeaders
+            - !Ref AWS::NoValue
+
+Outputs:
+  Url: {Value: !Sub "https://${Website.DomainName}", Description: Open this}
+  Bucket: {Value: !Ref Files}
+  DistributionId: {Value: !Ref Website}

@@ -1,0 +1,8 @@
+# One room for everything of Meridian. The labels turn on Kubernetes' own guard: a container that wants root rights is not started here.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: meridian
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/warn: restricted

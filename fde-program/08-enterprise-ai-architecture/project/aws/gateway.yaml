@@ -1,0 +1,202 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  FDE Module 8 lab. One gateway between all AI features and the models: keys, budgets, rollouts, plan B, and one dashboard for everything.
+  Everything stays inside the always-free limits. Real models (Models=bedrock) cost a little per answer.
+
+Parameters:
+  Models: {Type: String, Default: pretend, AllowedValues: [pretend, bedrock], Description: Pretend models are free and good enough to learn a rollout}
+  DailyLimitUsd: {Type: Number, Default: 0.5, Description: An alarm rings when all features together cost more than this in one day}
+  AlertEmail: {Type: String, Default: "", Description: "Optional. Where the alarms go."}
+
+Conditions:
+  HasEmail: !Not [!Equals [!Ref AlertEmail, ""]]
+  Real: !Equals [!Ref Models, bedrock]
+
+Resources:
+  Usage:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      AttributeDefinitions: [{AttributeName: pk, AttributeType: S}, {AttributeName: sk, AttributeType: S}]
+      KeySchema: [{AttributeName: pk, KeyType: HASH}, {AttributeName: sk, KeyType: RANGE}]
+      ProvisionedThroughput: {ReadCapacityUnits: 5, WriteCapacityUnits: 5}   # 25 and 25 are free for the whole account
+
+  Logs:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: !Sub "/aws/lambda/${AWS::StackName}", RetentionInDays: 14}
+  Role:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: "sts:AssumeRole"}]
+      Policies:
+        - PolicyName: only-what-the-gateway-needs
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - {Effect: Allow, Action: ["logs:CreateLogStream", "logs:PutLogEvents"], Resource: !GetAtt Logs.Arn}
+              - {Effect: Allow, Action: ["dynamodb:Query", "dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem"], Resource: !GetAtt Usage.Arn}
+              - {Effect: Allow, Action: "ssm:GetParametersByPath", Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/meridian/gateway/keys"}
+              # PutParameter: the gateway may stop a bad candidate by itself at 3 am
+              - {Effect: Allow, Action: ["ssm:GetParameter", "ssm:PutParameter"], Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/meridian/gateway/features"}
+              - !If
+                - Real
+                - Effect: Allow
+                  Action: "bedrock:InvokeModel"
+                  Resource:
+                    - !Sub "arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/amazon.nova-micro-v1:0"
+                    - !Sub "arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/amazon.nova-lite-v1:0"
+                    - !Sub "arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/amazon.titan-embed-text-v2:0"
+                - !Ref "AWS::NoValue"
+  Gateway:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Ref AWS::StackName
+      Runtime: python3.13
+      Architectures: [x86_64]
+      Handler: handler.handler
+      MemorySize: 1024
+      Timeout: 60
+      Role: !GetAtt Role.Arn
+      LoggingConfig: {LogGroup: !Ref Logs}
+      Environment:
+        Variables:
+          GATEWAY_TABLE: !Ref Usage
+          GATEWAY_EMBEDDINGS: !Ref Models
+      Code:
+        ZipFile: |
+          def handler(event, context):   # a placeholder; aws/deploy.sh uploads the real code right after this stack exists
+              return {"statusCode": 503, "body": "The code is not here yet. Run aws/deploy.sh."}
+
+  # The address is public, but without the key of a feature the only answer is 403.
+  WebAddress:
+    Type: AWS::Lambda::Url
+    Properties: {TargetFunctionArn: !Ref Gateway, AuthType: NONE}
+  LetTheWebCall:
+    Type: AWS::Lambda::Permission
+    Properties: {FunctionName: !Ref Gateway, Action: "lambda:InvokeFunctionUrl", Principal: "*", FunctionUrlAuthType: NONE}
+  LetTheWebCallPart2:
+    Type: AWS::Lambda::Permission
+    Properties: {FunctionName: !Ref Gateway, Action: "lambda:InvokeFunction", Principal: "*", InvokedViaFunctionUrl: true}
+
+  # Every night all models in use take the exam again.
+  NightlyExam:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      ScheduleExpression: cron(30 2 * * ? *)
+      ScheduleExpressionTimezone: Asia/Kolkata
+      FlexibleTimeWindow: {Mode: "OFF"}
+      Target: {Arn: !GetAtt Gateway.Arn, RoleArn: !GetAtt ScheduleRole.Arn, Input: '{"job": "watch"}'}
+  ScheduleRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {Service: scheduler.amazonaws.com}
+            Action: "sts:AssumeRole"
+            Condition: {StringEquals: {"aws:SourceAccount": !Ref AWS::AccountId}}
+      Policies:
+        - PolicyName: start-the-exam
+          PolicyDocument: {Version: "2012-10-17", Statement: [{Effect: Allow, Action: "lambda:InvokeFunction", Resource: !GetAtt Gateway.Arn}]}
+
+  # Log lines become numbers. This costs nothing extra; 10 own metrics per account are free, we use 6.
+  CostMetric:
+    Type: AWS::Logs::MetricFilter
+    Properties:
+      LogGroupName: !Ref Logs
+      FilterPattern: '{ $.kind = "model_call" }'
+      MetricTransformations: [{MetricNamespace: Meridian/AI, MetricName: Usd, MetricValue: "$.usd"}]
+  SpeedMetric:
+    Type: AWS::Logs::MetricFilter
+    Properties:
+      LogGroupName: !Ref Logs
+      FilterPattern: '{ $.kind = "model_call" && $.cached IS FALSE }'
+      MetricTransformations: [{MetricNamespace: Meridian/AI, MetricName: Milliseconds, MetricValue: "$.ms", Unit: Milliseconds}]
+  CacheMetric:
+    Type: AWS::Logs::MetricFilter
+    Properties:
+      LogGroupName: !Ref Logs
+      FilterPattern: '{ $.kind = "model_call" && $.cached IS TRUE }'
+      MetricTransformations: [{MetricNamespace: Meridian/AI, MetricName: FromCache, MetricValue: "1"}]
+  RollbackMetric:
+    Type: AWS::Logs::MetricFilter
+    Properties:
+      LogGroupName: !Ref Logs
+      FilterPattern: '{ $.kind = "automatic_rollback" }'
+      MetricTransformations: [{MetricNamespace: Meridian/AI, MetricName: Rollbacks, MetricValue: "1"}]
+  NoAnswerMetric:
+    Type: AWS::Logs::MetricFilter
+    Properties:
+      LogGroupName: !Ref Logs
+      FilterPattern: '{ $.kind = "all_models_failed" }'
+      MetricTransformations: [{MetricNamespace: Meridian/AI, MetricName: NoAnswer, MetricValue: "1"}]
+  QualityMetric:
+    Type: AWS::Logs::MetricFilter
+    Properties:
+      LogGroupName: !Ref Logs
+      FilterPattern: '{ $.kind = "quality_check" && $.worse IS TRUE }'
+      MetricTransformations: [{MetricNamespace: Meridian/AI, MetricName: QualityDropped, MetricValue: "1"}]
+
+  Alerts:
+    Type: AWS::SNS::Topic
+    Properties:
+      Subscription: !If [HasEmail, [{Protocol: email, Endpoint: !Ref AlertEmail}], !Ref "AWS::NoValue"]
+  TooExpensive:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: All AI features together cost more than planned today. See python -m gateway report.
+      Namespace: Meridian/AI
+      MetricName: Usd
+      Statistic: Sum
+      Period: 86400
+      EvaluationPeriods: 1
+      Threshold: !Ref DailyLimitUsd
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref Alerts]
+  NobodyAnswers:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: The model and its plan B failed together. Users see an error. Look at the log first.
+      Namespace: Meridian/AI
+      MetricName: NoAnswer
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 5
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref Alerts]
+  GotWorse:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: A model in use did worse in the nightly exam. Nobody at Meridian changed it. Compare the wrong answers.
+      Namespace: Meridian/AI
+      MetricName: QualityDropped
+      Statistic: Sum
+      Period: 3600
+      EvaluationPeriods: 1
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref Alerts]
+
+  Fleet:
+    Type: AWS::CloudWatch::Dashboard
+    Properties:
+      DashboardName: !Ref AWS::StackName
+      DashboardBody: !Sub |
+        {"widgets": [
+          {"type": "metric", "width": 12, "height": 6, "properties": {"title": "Cost per hour in USD", "region": "${AWS::Region}", "stat": "Sum", "period": 3600, "view": "timeSeries", "metrics": [["Meridian/AI", "Usd"]]}},
+          {"type": "metric", "width": 12, "height": 6, "properties": {"title": "Time per answer in ms: middle and slow", "region": "${AWS::Region}", "period": 300, "view": "timeSeries", "metrics": [["Meridian/AI", "Milliseconds", {"stat": "p50"}], ["...", {"stat": "p99"}]]}},
+          {"type": "metric", "width": 12, "height": 6, "y": 6, "properties": {"title": "Things that need a person", "region": "${AWS::Region}", "stat": "Sum", "period": 3600, "view": "timeSeries", "metrics": [["Meridian/AI", "NoAnswer"], [".", "Rollbacks"], [".", "QualityDropped"]]}},
+          {"type": "log", "width": 12, "height": 6, "x": 12, "y": 6, "properties": {"title": "Cost by feature and model", "region": "${AWS::Region}", "view": "table", "query": "SOURCE '${Logs}' | filter kind = 'model_call' | stats count(*) as answers, sum(usd) as cost, avg(ms) as average_ms by feature, `gen_ai.response.model` | sort cost desc"}}
+        ]}
+
+Outputs:
+  FunctionName: {Value: !Ref Gateway}
+  Table: {Value: !Ref Usage}
+  Url: {Value: !GetAtt WebAddress.FunctionUrl}
+  Dashboard: {Value: !Sub "https://${AWS::Region}.console.aws.amazon.com/cloudwatch/home?region=${AWS::Region}#dashboards/dashboard/${Fleet}"}

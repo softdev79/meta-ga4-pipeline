@@ -1,0 +1,165 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  FDE Module 5 lab. The copilot as one AWS Lambda function. Policies live in S3, the search index in Amazon S3 Vectors, the models
+  come from Amazon Bedrock. Nothing here costs money while nobody asks a question.
+
+Parameters:
+  Brain: {Type: String, Default: bedrock, AllowedValues: [bedrock, offline], Description: Use offline if your account has no access to Bedrock}
+  ChatModel: {Type: String, Default: "amazon.nova-micro-v1:0", Description: "Pick an active on-demand model. tools/aws/doctor.py shows them."}
+  EmbedModel: {Type: String, Default: "amazon.titan-embed-text-v2:0"}
+  JwtParameter: {Type: String, Default: /meridian/jwt-secret, Description: Made by the Module 3 server. The copilot checks the same login tokens.}
+  DailyLimitUsd: {Type: Number, Default: 0.5, Description: An alarm rings when the answers of one day cost more than this}
+  AlertEmail: {Type: String, Default: "", Description: Optional. Where the alarms go.}
+  GatewayUrl: {Type: String, Default: "", Description: "Optional, from Module 8. All model calls go to this gateway; then ChatModel is the name of the feature: copilot"}
+
+Conditions:
+  HasEmail: !Not [!Equals [!Ref AlertEmail, ""]]
+  HasGateway: !Not [!Equals [!Ref GatewayUrl, ""]]
+
+Resources:
+  PolicyFiles:
+    Type: AWS::S3::Bucket
+    DependsOn: LetS3Call
+    Properties:
+      BucketName: !Sub "meridian-policies-${AWS::AccountId}-${AWS::Region}"
+      VersioningConfiguration: {Status: Enabled}   # who changed the returns policy, and what did it say before?
+      BucketEncryption: {ServerSideEncryptionConfiguration: [{ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}}]}
+      PublicAccessBlockConfiguration: {BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true}
+      LifecycleConfiguration:
+        Rules: [{Id: old-versions, Status: Enabled, NoncurrentVersionExpiration: {NoncurrentDays: 90}}]
+      NotificationConfiguration:
+        # Only the file "publish.txt" starts a refresh. So you can upload ten policies, and all of them go live together.
+        LambdaConfigurations: [{Event: "s3:ObjectCreated:*", Function: !GetAtt Copilot.Arn, Filter: {S3Key: {Rules: [{Name: prefix, Value: publish}]}}}]
+  LetS3Call:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref Copilot
+      Action: lambda:InvokeFunction
+      Principal: s3.amazonaws.com
+      SourceAccount: !Ref AWS::AccountId
+      SourceArn: !Sub "arn:${AWS::Partition}:s3:::meridian-policies-${AWS::AccountId}-${AWS::Region}"
+
+  Vectors:
+    Type: AWS::S3Vectors::VectorBucket
+  Clauses:
+    Type: AWS::S3Vectors::Index
+    Properties:
+      VectorBucketArn: !GetAtt Vectors.VectorBucketArn
+      IndexName: clauses
+      DataType: float32
+      Dimension: 512
+      DistanceMetric: cosine
+      MetadataConfiguration:
+        NonFilterableMetadataKeys: [clause, searchable]          # long texts: stored and returned, never used in a filter
+        TextSearchConfigurations: [{MetadataKey: searchable, Language: en}]   # switches on keyword search for this field
+
+  Logs:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: !Sub "/aws/lambda/${AWS::StackName}", RetentionInDays: 14}
+  Role:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: "sts:AssumeRole"}]
+      Policies:
+        - PolicyName: only-what-the-copilot-needs
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - {Effect: Allow, Action: ["logs:CreateLogStream", "logs:PutLogEvents"], Resource: !GetAtt Logs.Arn}
+              - {Effect: Allow, Action: "s3:ListBucket", Resource: !Sub "arn:${AWS::Partition}:s3:::meridian-policies-${AWS::AccountId}-${AWS::Region}"}
+              - {Effect: Allow, Action: "s3:GetObject", Resource: !Sub "arn:${AWS::Partition}:s3:::meridian-policies-${AWS::AccountId}-${AWS::Region}/*"}
+              - Effect: Allow
+                Action: ["s3vectors:QueryVectors", "s3vectors:GetVectors", "s3vectors:ListVectors", "s3vectors:PutVectors", "s3vectors:DeleteVectors"]
+                Resource: !GetAtt Clauses.IndexArn
+              - !If
+                - HasGateway                                      # then the copilot itself has no right to use a model any more
+                - {Effect: Allow, Action: "ssm:GetParameter", Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/meridian/gateway/keys/${ChatModel}"}
+                - Effect: Allow
+                  Action: "bedrock:InvokeModel"                   # also covers the Converse API
+                  Resource:
+                    - !Sub "arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/${ChatModel}"
+                    - !Sub "arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/${EmbedModel}"
+              - {Effect: Allow, Action: "ssm:GetParameter", Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${JwtParameter}"}
+  Copilot:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Ref AWS::StackName
+      Runtime: python3.13
+      Architectures: [arm64]
+      Handler: handler.handler
+      MemorySize: 512
+      Timeout: 90
+      Role: !GetAtt Role.Arn
+      LoggingConfig: {LogGroup: !Ref Logs}
+      Environment:
+        Variables:
+          COPILOT_BRAIN: !Ref Brain
+          COPILOT_CHAT_MODEL: !Ref ChatModel
+          COPILOT_EMBED_MODEL: !Ref EmbedModel
+          COPILOT_VECTOR_INDEX: !GetAtt Clauses.IndexArn
+          POLICY_BUCKET: !Sub "meridian-policies-${AWS::AccountId}-${AWS::Region}"
+          JWT_PARAMETER: !Ref JwtParameter
+          AWS_ENDPOINT_URL_BEDROCK_RUNTIME: !If [HasGateway, !Ref GatewayUrl, !Ref "AWS::NoValue"]
+          GATEWAY_KEY_PARAMETER: !If [HasGateway, !Sub "/meridian/gateway/keys/${ChatModel}", !Ref "AWS::NoValue"]
+      Code:
+        ZipFile: |
+          def handler(event, context):   # a placeholder; aws/deploy.sh uploads the real code right after this stack exists
+              return {"statusCode": 503, "body": "The code is not here yet. Run aws/deploy.sh."}
+
+  # Everybody can reach this address, but the function checks the login token before it spends any money on a model.
+  WebAddress:
+    Type: AWS::Lambda::Url
+    Properties: {TargetFunctionArn: !Ref Copilot, AuthType: NONE}
+  LetTheWebCall:
+    Type: AWS::Lambda::Permission
+    Properties: {FunctionName: !Ref Copilot, Action: "lambda:InvokeFunctionUrl", Principal: "*", FunctionUrlAuthType: NONE}
+  LetTheWebCallPart2:   # needed since October 2025, together with the one above
+    Type: AWS::Lambda::Permission
+    Properties: {FunctionName: !Ref Copilot, Action: "lambda:InvokeFunction", Principal: "*", InvokedViaFunctionUrl: true}
+
+  Alerts:
+    Type: AWS::SNS::Topic
+    Condition: HasEmail
+    Properties: {Subscription: [{Protocol: email, Endpoint: !Ref AlertEmail}]}
+  CostOfAnswers:
+    Type: AWS::Logs::MetricFilter
+    Properties:
+      LogGroupName: !Ref Logs
+      FilterPattern: '{ $.kind = "trace" }'
+      MetricTransformations: [{MetricNamespace: Meridian/Copilot, MetricName: CostUsd, MetricValue: "$.cost_usd"}]
+  TooExpensive:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: The copilot answers of one day cost more than planned. Look for a loop or for somebody misusing it.
+      Namespace: Meridian/Copilot
+      MetricName: CostUsd
+      Statistic: Sum
+      Period: 86400
+      EvaluationPeriods: 1
+      Threshold: !Ref DailyLimitUsd
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: !If [HasEmail, [!Ref Alerts], !Ref "AWS::NoValue"]
+  SomethingFailed:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: The copilot function failed. After a policy change this usually means that a policy file is broken.
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions: [{Name: FunctionName, Value: !Ref Copilot}]
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: !If [HasEmail, [!Ref Alerts], !Ref "AWS::NoValue"]
+
+Outputs:
+  FunctionName: {Value: !Ref Copilot}
+  PolicyBucket: {Value: !Ref PolicyFiles}
+  VectorIndex: {Value: !GetAtt Clauses.IndexArn}
+  Url: {Value: !GetAtt WebAddress.FunctionUrl}
+  Domain: {Value: !Select [2, !Split ["/", !GetAtt WebAddress.FunctionUrl]], Description: The Module 4 website sends /copilot/* here}

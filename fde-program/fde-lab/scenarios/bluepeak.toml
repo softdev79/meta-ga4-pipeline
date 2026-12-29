@@ -1,0 +1,192 @@
+title = "Nineteen days"
+client = "Bluepeak Insurance, car insurance from Chennai. 5,200 claims a month"
+belongs_to = "Module 14, capstone"
+minutes = 75
+data = "bluepeak"
+brief = """
+E-mail from Karthik Subramanian, Head of Claims:
+"Our customers wait nineteen days for their money after an accident. Others need seven. My people check too slowly. We want an AI agent that reads a claim, decides and pays. Please show us in five days what is possible. Karthik"
+"""
+conflict = [["k-slow", "r-wait"]]
+
+[[person]]
+id = "karthik"
+name = "Karthik Subramanian"
+role = "Head of Claims, your sponsor"
+mood = "ambitious, friendly, under pressure from above"
+minutes = 24
+hello = "Great that you are here. The board looks at this project."
+lost = "I would have to ask my team. Reena knows how it works in detail."
+polite = "Exactly what I want to hear. How many people do we save?"
+nothing_else = "No, I think you have everything."
+fact = [
+  { id = "k-goal", weight = 2, ask = "goal success target true months want when happy board", question = "What has to be true in three months so that you say it was a success?", short = "Quicker!", text = "Seven days instead of nineteen, for most of the claims. And no headline that we do not pay. One of these alone does not help me." },
+  { id = "k-slow", weight = 1, ask = "slow long reason check nineteen days opinion", question = "Why does it take nineteen days, in your opinion?", short = "Because of the checking.", text = "My people check too slowly. The checking is what takes so long. That is why I want the agent." },
+  { id = "k-cost", weight = 2, ask = "cost slow lose money customers leave wait price call", question = "What does the waiting cost you?", short = "Customers.", text = "Of the people who had to wait longer than three weeks, one in four does not renew the contract. And everybody calls twice in the meantime. A call is 40 rupees." },
+  { id = "k-people", weight = 2, hidden = true, ask = "people team save job afraid", question = "What else should I know?", short = "There is one thing.", text = "The board would like twelve people fewer. I have not told the team, but they feel it. So do not wonder if nobody helps you before you have talked about it with me." },
+]
+
+[[person]]
+id = "reena"
+name = "Reena Thomas"
+role = "handles claims, eleven years"
+mood = "careful, a little suspicious at the beginning, very exact"
+minutes = 24
+hello = "So you are the person who builds the machine that does my work."
+lost = "I do not know what you mean. Ask me about a claim, I have 80 of them here."
+polite = "If you think so. And who answers when the machine was wrong?"
+nothing_else = "Yes. Why did nobody ask us before they wrote the e-mail to you?"
+fact = [
+  { id = "r-wait", weight = 3, ask = "time long wait lies takes day hour minutes work claim where", question = "Where does a claim spend its time?", short = "It takes as long as it takes.", text = "I need twenty minutes for one claim. Twenty minutes! The rest of the time it lies there and waits for a paper from the customer." },
+  { id = "r-papers", weight = 3, ask = "paper papers document missing ask again request twice", question = "How do you ask the customer for missing papers?", short = "By letter or e-mail.", text = "I ask for the police report. After ten days it comes, and then I see that the bill of the garage is missing too. Then I ask again. Six out of ten claims go through this at least once." },
+  { id = "r-list", weight = 3, show = true, ask = "list wall checklist kind needed", question = "Can you show me how you see what is missing?", short = "I have it in my head. And on the wall.", text = "Here, on the wall: windscreen needs two papers, an accident needs six, theft needs nine. I made this list myself in 2019. The customers have never seen it." },
+  { id = "r-photo", weight = 2, ask = "photo whatsapp picture app send reach channel print", question = "How do photos and papers reach you?", short = "In many ways.", text = "Most of them send a photo by WhatsApp to the agent. He sends it to us, we print it, scan it, and half of them are too dark to read. Then I ask once more." },
+]
+
+[[person]]
+id = "joseph"
+name = "Joseph D'Souza"
+role = "Fraud Investigator, was a policeman before"
+mood = "quiet, listens, asks back"
+minutes = 18
+hello = "Take a seat. Who else knows that you are talking to me?"
+lost = "I can only talk about people who lie to us."
+polite = "A machine that decides alone is a machine that somebody will study."
+nothing_else = "Ask yourself how you would cheat your own system. Then come back."
+fact = [
+  { id = "j-small", weight = 3, ask = "fraud cheat small automatic pay risk danger trick lie", question = "How would somebody cheat a system that pays by itself?", short = "Easily.", text = "They test you with small ones. A scratch for 6,000 rupees, ten times, with ten names. When they find out what is paid without a person, the whole city knows it after a week." },
+  { id = "j-share", weight = 2, ask = "fraud share percent money find discover strange number", question = "How much fraud do you find?", short = "Enough.", text = "Four in a hundred claims come to me. About half of them are really fraud. The other half are honest people who told the story badly, and they wait two weeks more because of us." },
+  { id = "j-why", weight = 2, ask = "explain reason court proof prove why write decision", question = "What do you need when a decision goes to court?", short = "Paper.", text = "A sentence with a reason, and the name of a person. \"The computer said so\" loses in front of every judge." },
+]
+
+[[person]]
+id = "shalini"
+name = "Shalini Gupta"
+role = "Compliance"
+mood = "correct, helpful as long as you are honest"
+minutes = 21
+hello = "Good morning. Karthik says that you want to let a machine decide."
+lost = "That is not a question for Compliance."
+polite = "It depends on who decides in the end."
+nothing_else = "Not today. But invite me before you show it to the board, not afterwards."
+fact = [
+  { id = "s-no", weight = 3, ask = "machine decide refuse reject no person allowed rule must", question = "Which decisions must a person make?", short = "The hard ones.", text = "A machine never says no to a customer. Refusing, cutting the amount, suspecting fraud: a person does that, with a name and a reason in the customer's language. That is our rule, and the board has signed it." },
+  { id = "s-yes", weight = 2, ask = "approve pay small limit simple automatic condition amount quick", question = "What has to be true so that a simple claim can be approved more quickly?", short = "Under conditions, yes.", text = "Saying yes more quickly is possible: windscreens and scratches up to 20,000 rupees, if a person confirms it, and if we check one in twenty again afterwards." },
+  { id = "s-keep", weight = 1, ask = "keep store years record proof audit long", question = "What do you have to keep, and for how long?", short = "Everything, for long.", text = "For eight years: what the machine suggested, what the person decided, and which version of the rules was valid on that day." },
+]
+
+[[person]]
+id = "arvind"
+name = "Arvind Pai"
+role = "IT, looks after the claims system"
+mood = "dry, exact, has a sticker with \"it depends\" on his laptop"
+minutes = 18
+hello = "It depends. What was the question?"
+lost = "That is not in the logs."
+polite = "Possible. The question is who gets the call at three in the morning."
+nothing_else = "Yes: never believe a time stamp that a person has typed in."
+fact = [
+  { id = "i-friday", weight = 3, ask = "time stamp date quality correct strange wrong typed pay paid friday trust", question = "Which times in the data can I trust, and which not?", short = "Some of them.", text = "The step \"paid\" is typed in on Friday afternoon, all at once. So a claim that is ready on Monday waits until Friday, in the data and in real life. That is up to four days for nothing." },
+  { id = "i-access", weight = 2, ask = "access system data read write interface get connect file", question = "How can I read claims, and how can I write something back?", short = "There is an interface.", text = "Reading: there is an interface, one claim at a time, slowly. Writing: only notes. The status can only be changed by a person with a login. I like it that way." },
+]
+
+[[check]]
+question = "How many days does a claim need on average, from the report to the end?"
+answer = 19
+tolerance = 1
+because = "The nineteen days of the e-mail are true. But look at the claims without any request for papers: 7.5 days."
+
+[[check]]
+question = "What share of all the time is waiting for papers (in percent)?"
+answer = 57
+tolerance = 2
+because = "More than half. The checking that Karthik complained about takes a day or two."
+
+[[check]]
+question = "How many claims needed at least one request for papers (in percent)?"
+answer = 61
+tolerance = 1
+because = "Six out of ten, just as Reena said. She knows her work."
+
+[problem]
+must = [["who has the problem", 'customer|claim|people|reena|handler'], ["where the time goes", 'wait|paper|document|missing|ask'], ["why the papers are missing", 'one after the other|not know|never seen|list|again|twice|at once|at the beginning|do not tell'], ["a number", '\d'], ["what is at stake", 'renew|leave|seven|contract|money|week']]
+model = "Customers wait 19 days on average for their money, and more than half of this time a claim lies there and waits for papers. Six out of ten customers are asked for a missing paper, one after the other, because nobody gives them the list at the beginning. Who waits longer than three weeks often does not renew the contract. The checking itself takes 20 minutes."
+
+[[choice]]
+question = "What do you build first?"
+option = [
+  { text = "A guided report: the customer sees at once which papers this kind of claim needs, and hears within a minute if a photo is too dark.", points = 3, because = "It works on 57 percent of the time, not on the twenty minutes. And it is Reena's list, so it has a friend." },
+  { text = "The agent that decides and pays by itself.", points = 0, because = "It decides in one second, and then it waits ten days for the police report. And Joseph knows how one cheats it." },
+  { text = "A clever order of the work, so that Reena sees the oldest claims first.", points = 1, because = "Nice for Reena. But an old claim without papers is still a claim without papers." },
+]
+
+[[choice]]
+question = "How does a simple claim (a scratch, 8,000 rupees, all papers there) go on?"
+option = [
+  { text = "The machine prepares everything and suggests \"yes\" with its reasons. A person confirms with one click, and one in twenty is checked again.", points = 3, because = "This is exactly what Shalini allows, and it takes one minute instead of twenty." },
+  { text = "Below 20,000 rupees the machine pays, above a person decides.", points = 0, because = "After a week the whole city knows that scratches for 19,000 rupees are paid without a question." },
+  { text = "Like today. Money is too important.", points = 1, because = "Safe. But 44 percent of all claims are below 20,000 rupees, and Karthik has asked for a reason." },
+]
+
+[[choice]]
+event = "New message from Shalini: \"From next month every suggestion of the machine must be explained in the language of the customer. Also in Tamil. I am sorry, I only heard it today.\""
+question = "What do you do?"
+option = [
+  { text = "The reasons come from fixed sentences for each rule, checked once by a person in every language. The model may only make the rest of the letter friendly.", points = 3, because = "A judge can read it, Shalini can check it, and there are twelve sentences, not twelve thousand." },
+  { text = "The model writes the reason in Tamil. It is good at languages.", points = 1, because = "Usually it is. The one letter with a wrong reason is the one that lies in front of the judge." },
+  { text = "We tell her that it is too late for this version.", points = 0, because = "Then there is no version. She has the right to stop it, and she has told you as soon as she knew it." },
+]
+
+[[choice]]
+question = "What do you do with Joseph's worries about fraud?"
+option = [
+  { text = "Rules that he can change himself (same garage, same photo, three claims in a month) send a claim to him with the reason. And every twentieth simple claim goes to him by chance.", points = 3, because = "By chance is the part that nobody can study. And honest people who told their story badly do not wait two weeks." },
+  { text = "A model gives every customer a number for how suspicious they are.", points = 0, because = "And then you have to explain to a judge in Tamil why somebody has a 73." },
+  { text = "Fraud is only four percent, we look at it later.", points = 0, because = "It is four percent because Joseph is there. You are about to build a door next to him." },
+]
+
+[[choice]]
+question = "How do you measure if it works?"
+option = [
+  { text = "Days until the money arrives, in the middle and for the slowest tenth, and how many decisions were changed afterwards. Every week, separately for each kind of claim.", points = 3, because = "In the middle it always looks good. The slowest tenth writes the letters to the newspaper." },
+  { text = "The average number of days.", points = 1, because = "One theft with 90 days hides fifty windscreens. And nobody sees if the decisions got worse." },
+  { text = "How many people we need less.", points = 0, because = "You get exactly what you measure: fewer people. And Reena stops telling you things." },
+]
+
+[[challenge]]
+who = "Karthik Subramanian, Head of Claims"
+question = "Where is my agent that decides and pays?"
+must = [["where the days are lost", 'paper|wait|57|half|missing|document'], ["how long a decision takes today", 'twenty minutes|20 minutes|minutes|day or two'], ["that a person says yes", 'person|confirm|click|shalini|human|reena'], ["his goal", 'seven|\b7\b|days']]
+avoid = [["that his idea was stupid", 'bad idea|stupid|makes no sense|wrong idea']]
+followup = { "where the days are lost" = "But the checking is what takes so long!", "how long a decision takes today" = "And how long does Reena need for one?", "that a person says yes" = "So does it pay by itself or not?", "his goal" = "And does that bring me to my seven days?" }
+model = "Deciding takes twenty minutes today. The days are lost while a claim waits for papers, more than half of all the time. So we ask for all papers at the beginning, and the machine prepares the decision, which a person confirms with one click. Claims without missing papers already take about seven and a half days, and that is the way to your seven."
+
+[[challenge]]
+who = "Shalini Gupta, Compliance"
+question = "In two years a customer goes to court. What can you show me?"
+must = [["what the machine suggested and why", 'suggest|reason|why|rule|explain'], ["who decided", 'who|person|name|reena|decided'], ["which rules were valid then", 'version|valid|that day|at that time|rules of'], ["that it is kept", 'keep|kept|store|eight|years|\blog|record']]
+followup = { "what the machine suggested and why" = "And what did the machine say?", "who decided" = "And who decided?", "which rules were valid then" = "The rules have changed three times since then.", "that it is kept" = "And you still have that in two years?" }
+model = "For every claim we store what the machine suggested and the reason, which person decided and when, and which version of the rules was valid on that day. We keep it for eight years, and nobody can change it afterwards. I can show you one from yesterday."
+
+[[challenge]]
+who = "Joseph D'Souza, Fraud Investigator"
+question = "I want to cheat your system. Tell me why I do not succeed."
+must = [["that he can succeed sometimes", 'can|sometimes|might|maybe|not every|will (find|try)|some'], ["that a person looks", 'person|confirm|reena|look|you\b'], ["the part that nobody can guess", 'random|by chance|one in twenty|every twentieth|nobody (can )?(know|guess)|twentieth']]
+avoid = [["\"nobody can cheat it\"", 'nobody can cheat|cannot be cheated|impossible|100 ?%']]
+followup = { "that he can succeed sometimes" = "So nobody ever gets through?", "that a person looks" = "Who looks at my scratch for 6,000 rupees?", "the part that nobody can guess" = "I try it ten times and learn what works." }
+model = "Sometimes you will succeed, as today. But a person confirms every payment, the same garage or the same photo sends you to your own desk, and one in twenty simple claims is checked by chance, so you cannot learn the rule. And you can change the rules yourself when you see a new trick."
+
+[[challenge]]
+who = "Reena Thomas, handles claims"
+question = "Do I still have a job in a year?"
+must = [["an honest answer", 'not (promise|decide|know)|karthik|cannot (say|promise)|honest|decide'], ["what changes in her work", 'letters|asking|papers|search|difficult|talk|less|instead'], ["that she is needed for it", 'you|your list|need|confirm|decide|know']]
+avoid = [["an empty promise", 'of course|definitely|do(n.t| not) worry|guarantee|i promise']]
+followup = { "an honest answer" = "Say it honestly, please.", "what changes in her work" = "And what will I do all day?", "that she is needed for it" = "And what do you need me for?" }
+model = "I cannot promise you that, because I do not decide it, and I have asked Karthik to talk with the team himself. What I can say: the machine takes over writing letters about missing papers, and it uses your list from the wall. The difficult claims and every decision need somebody who knows them, and that is you."
+
+[[challenge]]
+who = "Arvind Pai, IT"
+question = "It is three in the morning and your system is down. What happens to the claims?"
+must = [["that the old way still works", 'old|today|as before|still|without|by hand|reena can'], ["that nothing is lost", 'lost|queue|wait|later|again|store|keep|repeat'], ["who gets the call", 'nobody|morning|call|alarm|who|mail|not wake']]
+followup = { "that the old way still works" = "Can Reena still work?", "that nothing is lost" = "And the photos that came in during that time?", "who gets the call" = "And whom do you wake up?" }
+model = "Nobody has to get up. The customer can still send papers, they wait in a queue and are looked at when the system is back. Reena can work as before, because the claims system does not need us. You get an e-mail, and if it is still down at eight in the morning, you call me."

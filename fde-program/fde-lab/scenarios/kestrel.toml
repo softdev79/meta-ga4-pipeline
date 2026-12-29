@@ -1,0 +1,196 @@
+title = "Where is my parcel?"
+client = "Kestrel Logistics, a courier in Nagpur. 310 riders, 6 hubs, 28,000 parcels a day"
+belongs_to = "Module 14, capstone"
+minutes = 75
+data = "kestrel"
+brief = """
+E-mail from Rohit Deshpande, Chief Operating Officer:
+"Our phones do not stop ringing. 1,400 calls a day, and everybody asks: where is my parcel? We want an AI chatbot that answers these questions, day and night. The budget is approved. You have five days, then you show us something. Rohit"
+"""
+conflict = [["r-home", "i-write"]]
+
+[[person]]
+id = "rohit"
+name = "Rohit Deshpande"
+role = "Chief Operating Officer, your sponsor"
+mood = "loud, impatient, generous when he sees results"
+minutes = 24
+hello = "Finally! So, when do we get our chatbot?"
+lost = "Details! Fatima knows the hubs, Lata knows the phones."
+polite = "Yes, exactly, with AI! When can I show it?"
+nothing_else = "No. Surprise me."
+fact = [
+  { id = "r-calls", weight = 2, ask = "call calls phone cost price much many answer people", question = "What do the calls cost you today?", short = "Too much!", text = "1,400 calls a day, eleven people on the phones. One call costs us 22 rupees. That is about ten million rupees a year for one question." },
+  { id = "r-shop", weight = 3, ask = "customer shop biggest important lose leave contract soleful risk happen nothing", question = "What happens if nothing changes?", short = "Then we have a problem.", text = "Between us: Soleful, the shoe shop, is 31 percent of our parcels. They say that they will leave in March if we do not get better. Not because of the calls. Because of the parcels that come back." },
+  { id = "r-home", weight = 1, ask = "failed fail delivery deliver first try reason home back return why", question = "Why do deliveries fail?", short = "Not our fault.", text = "In 84 percent of the failed deliveries the customer was not at home. That is what the system says. What can we do about that?" },
+  { id = "r-decide", weight = 1, ask = "decide decision approve sign who yes", question = "Who decides, and who can stop the project?", short = "I decide.", text = "I decide. But if Fatima does not like it, it does not happen. She has been here for 19 years, and the riders listen to her." },
+  { id = "r-visit", weight = 2, hidden = true, ask = "investor visit friday", question = "What else should I know before I begin?", short = "There is a visit.", text = "On Friday an investor visits us, Nisha Kapoor. She has seen many demos with nothing behind them. If she asks you something, be honest. She notices." },
+]
+
+[[person]]
+id = "lata"
+name = "Lata Joshi"
+role = "leads the call centre"
+mood = "calm, precise, a little hurt that nobody asked her before"
+minutes = 24
+hello = "You want to talk to me? Nobody from a project has ever done that."
+lost = "I would not know. I can tell you what people say on the phone."
+polite = "Will it speak Marathi? Then we can talk about it."
+nothing_else = "Listen to ten calls. Then you know more than all of them upstairs."
+fact = [
+  { id = "l-why", weight = 3, ask = "call reason page website tracking status transit", question = "Why do people call, although there is a tracking page?", short = "The page does not help them.", text = "Because the page is wrong. It says \"on the way to the hub\", and the parcel has been in the hub since the morning. So they call us, and we look at the same wrong page." },
+  { id = "l-address", weight = 3, show = true, ask = "address paper note write better landmark", question = "Can I listen to some calls and see what you write down?", short = "We write things down, yes.", text = "Look at this pile. Almost every third caller does not ask anything. They tell us a better address: behind the school, blue gate, second floor. We write it on paper. In the evening somebody types it in. Sometimes." },
+  { id = "l-lang", weight = 2, ask = "language speak marathi hindi english talk understand", question = "Which languages do the callers speak?", short = "Not only English.", text = "Six out of ten speak Marathi or Hindi. The old menu on the phone was in English only. People pressed zero until somebody answered." },
+  { id = "l-door", weight = 2, ask = "call angry complain worst difficult rider door nobody came home", question = "Which calls are the worst?", short = "The angry ones.", text = "The ones who say: I was at home the whole day, and nobody came to my door. And our system says: customer not at home. We have about 250 of these a day." },
+]
+
+[[person]]
+id = "fatima"
+name = "Fatima Sheikh"
+role = "Hub Manager Nagpur"
+mood = "practical, short sentences, has seen five IT projects come and go"
+minutes = 24
+hello = "Walk with me. Mind the boxes."
+lost = "I move parcels. Ask Vivek about computers."
+polite = "Another app? The riders have four already."
+nothing_else = "Come at two o'clock when the lorries arrive. Then you see it."
+fact = [
+  { id = "f-scan", weight = 3, ask = "scanner scan send data arrive late when see system update tracking page network", question = "When does a scan arrive in the system?", short = "Later.", text = "Not when it is scanned. The scanner sends everything when it is back in its station. At noon and in the evening, sometimes the next day. Four, five hours later, usually." },
+  { id = "f-clock", weight = 2, ask = "clock time wrong device battery strange error scanner number", question = "What is strange about the times of the scanners?", short = "Hm, yes.", text = "Two of them show the wrong time since somebody changed the batteries. Number 7 and number 19. Five and a half hours wrong. We know it, we calculate in the head." },
+  { id = "f-try", weight = 3, ask = "try tries again second failed cost back delivery nobody opens door home", question = "What happens after a delivery has failed?", short = "We try again.", text = "We try three times. Then it goes back to the shop. Every extra try costs us 38 rupees, and the lorry is full of parcels that were already out yesterday." },
+  { id = "f-riders", weight = 2, hidden = true, ask = "riders respect afraid control last app", question = "What else should I know before I build something for the riders?", short = "Do not control them.", text = "Do not build something that watches the riders. The last app did that. They left the phones at the tea stall, and the app thought that everybody lives there." },
+]
+
+[[person]]
+id = "imran"
+name = "Imran Ansari"
+role = "rider, eight years on the same streets"
+mood = "friendly, quick, on the way to the next door"
+minutes = 18
+hello = "Two minutes, brother, I still have forty parcels."
+lost = "No idea. I drive."
+polite = "If it is quick, okay. If I have to type, no."
+nothing_else = "Yes: give us a raincoat that works."
+fact = [
+  { id = "i-write", weight = 3, ask = "not home write button choose address find failed when happen", question = "What do you do when you cannot find an address?", short = "I press a button.", text = "The address says \"near the big temple\". I call. Nobody answers. Then I press \"customer not at home\". For \"address not found\" I have to fill in a form with six fields. Who does that, at forty degrees?" },
+  { id = "i-know", weight = 2, ask = "know street how remember find door landmark learn new rider", question = "How do you find the difficult doors anyway?", short = "I know them.", text = "After the first time I know it. Blue gate, the dog, the second floor. But if a new rider has my street, he begins from zero. Nobody has ever asked me to write it down." },
+  { id = "i-net", weight = 2, ask = "network phone internet signal lane work offline mobile", question = "Where does your phone have no network?", short = "Not always.", text = "In the old town there is no network between the houses. An app that waits for the internet is useless there. It must remember it and send it later." },
+]
+
+[[person]]
+id = "vivek"
+name = "Vivek Rao"
+role = "IT, the whole department"
+mood = "helpful, tired, writes everything himself"
+minutes = 18
+hello = "Hi. You are the first one who comes before the contract is signed."
+lost = "You would have to ask the business people."
+polite = "Technically everything is possible. But who keeps it alive afterwards?"
+nothing_else = "If you leave something behind, please write down how it starts."
+fact = [
+  { id = "v-give", weight = 2, ask = "data interface get export access give read format", question = "How can I get the data?", short = "There is a way.", text = "You can have an export every hour, as files. Direct access to the program is not possible, it belongs to another company, and they need three months for an offer." },
+  { id = "v-alone", weight = 2, ask = "team people alone run keep look maintain system operate night", question = "Who will look after it when I am gone?", short = "I will.", text = "Me. I am one person. If it needs three servers and somebody who gets up at night, it is dead after a month." },
+  { id = "v-private", weight = 2, hidden = true, ask = "phone private data test demo", question = "What else should I have asked?", short = "Be careful with the files.", text = "The files have real phone numbers of customers in them, normally. I have replaced them for you. The last company put them into a public chat tool, and we had to write to 9,000 people." },
+]
+
+[[check]]
+question = "What share of the calls really asks \"where is my parcel\" (in percent)?"
+answer = 40
+tolerance = 1
+because = "Less than half. 29 percent give you a better address for free, and 18 percent say that nobody came. Rohit heard only the first group."
+
+[[check]]
+question = "How many hours pass between a scan and its arrival in the system, in the middle (median)?"
+answer = 4.8
+tolerance = 0.4
+because = "A chatbot that reads this data would be wrong for five hours. Very quickly, and very politely."
+
+[[check]]
+question = "Of all parcels that did not arrive with the first try: how many have an address without a house number (in percent)?"
+answer = 77
+tolerance = 1.5
+because = "Only 31 percent of all addresses are like this, but they cause 77 percent of the failures. \"Not at home\" is only the quickest button."
+
+[problem]
+must = [["who has the problem", 'customer|caller|rider|kestrel|shop|soleful'], ["the wrong or late status", 'late|hours|old|wrong|page|scan|status|tracking'], ["the addresses", 'address|house number|landmark|find the door'], ["a number", '\d'], ["what is at stake", 'soleful|31|march|leave|rupee|cost|come back|sent back']]
+model = "Customers call because the tracking page is almost five hours behind, and because riders cannot find their door. 77 percent of the failed deliveries have an address without a house number, but the system says \"not at home\". Every new try costs 38 rupees, and Soleful, 31 percent of the parcels, wants to leave in March because of it."
+
+[[choice]]
+question = "What do you build first?"
+option = [
+  { text = "Make the status true: the scanners' data arrives within minutes, and page, phone and later a chatbot all use the same source.", points = 3, because = "40 percent of the calls disappear when the page is right. And everything that comes later stands on it." },
+  { text = "The chatbot, on top of the data that exists today.", points = 0, because = "It says \"on the way to the hub\" about a parcel that has been there for five hours. Now a machine is wrong, day and night, in three languages." },
+  { text = "Five more people for the phones.", points = 1, because = "It helps from tomorrow. But they look at the same wrong page, and it costs more every month." },
+]
+
+[[choice]]
+question = "What do you do about the addresses?"
+option = [
+  { text = "Before the first try, the customer gets a message in their language: \"Can you describe your door?\" The answer and what the rider learns stay with the address.", points = 3, because = "29 percent of the callers want to tell you that anyway. And Imran's knowledge helps the next rider." },
+  { text = "Orders without a house number are refused.", points = 0, because = "That is every third order in Nagpur. Rohit laughs, but not for long." },
+  { text = "The riders have to fill in the form with six fields, otherwise they get no new parcels.", points = 0, because = "Fatima told you what happens to apps that control the riders." },
+  { text = "A map service finds the right point for every address.", points = 1, because = "Try it, it helps with some. But \"behind the school, blue gate\" is not on the map." },
+]
+
+[[choice]]
+event = "New message from Rohit: \"Nisha Kapoor comes on Friday. She invests in AI. There has to be AI in it! Can you put a chatbot on top, at least for the demo?\""
+question = "What do you do?"
+option = [
+  { text = "Something small that is true: a language model turns \"blue gate behind the school, second floor\" in three languages into a tidy note for the rider. With real examples, also one that goes wrong.", points = 3, because = "It is AI, it helps on Monday, and it survives her first honest question." },
+  { text = "A chatbot with ten prepared answers. It is only for the demo.", points = 0, because = "Nisha types the eleventh question. She has seen that before." },
+  { text = "No AI. You show the new tracking page and explain why.", points = 2, because = "Honest and good. But you had a real use for it and did not say so." },
+]
+
+[[choice]]
+question = "In the old town there is no network. What does the riders' page do?"
+option = [
+  { text = "It remembers every tap on the phone with its time, and sends it later. Sending it twice does no harm.", points = 3, because = "This is what you learned in Module 3: a key for every action, so that a repetition is harmless." },
+  { text = "It shows \"no connection, please try again\".", points = 0, because = "Imran has forty parcels. He will not try again." },
+  { text = "The riders write it on paper, as before.", points = 1, because = "Works always, arrives in the evening. That is where you began." },
+]
+
+[[choice]]
+question = "Scanners 7 and 19 are five and a half hours wrong. What do you do with their data?"
+option = [
+  { text = "Correct it by exactly this difference, mark the rows as corrected, and ask Fatima to have the two clocks set right.", points = 3, because = "The data is usable today, everybody can see what you did, and the cause goes away." },
+  { text = "Leave these rows out.", points = 1, because = "Then every twelfth scan is missing, and some parcels disappear from the page." },
+  { text = "Nothing, five hours do not matter.", points = 0, because = "Then a parcel arrives before it was sent. The first customer who sees it calls Lata." },
+]
+
+[[challenge]]
+who = "Rohit Deshpande, COO"
+question = "I asked for a chatbot. Why do I get a new tracking page?"
+must = [["the data is late", 'hour|late|old|wrong|behind|not true'], ["what his callers really want", '40|percent|half|address|third|why (they|people) call|calls'], ["when the chatbot can come", 'then|later|next|after|second|on top|when']]
+avoid = [["that his idea was stupid", 'bad idea|stupid|makes no sense|wrong idea']]
+followup = { "the data is late" = "But the information is there! The chatbot only has to read it.", "what his callers really want" = "They all ask where their parcel is. Or not?", "when the chatbot can come" = "So there will never be a chatbot?" }
+model = "Because the chatbot would read data that is almost five hours old and give wrong answers, only faster. And only 40 percent of your callers ask for the parcel: almost a third give us a better address. First the status has to be true. Then a chatbot on top of it takes two weeks, and it will be right."
+
+[[challenge]]
+who = "Nisha Kapoor, investor"
+question = "I see five demos like this every week. What of it is real?"
+must = [["what is real", 'real|works|works today|live|you can|this (part|page)|data'], ["what is not real yet", 'not (yet|real)|only|invented|sample|missing|still|test data|demo'], ["what it needs to become real", 'next|week|need|then|before|month|first']]
+avoid = [["a promise that nobody can keep", 'everything is real|100 ?%|finished|no problem|perfect']]
+followup = { "what is real" = "So what can I touch?", "what is not real yet" = "And what did you leave out of your slides?", "what it needs to become real" = "What stands between this and a Monday morning in the hub?" }
+model = "The tracking page and the address notes are real, you can type something in yourself. The data is a sample of 2,600 parcels, and only one hub is connected. To use it on Monday it needs the hourly export from Vivek and two weeks with ten riders. I would not promise you more."
+
+[[challenge]]
+who = "Fatima Sheikh, Hub Manager"
+question = "What do my riders have to do more than today?"
+must = [["how little it is", 'one (tap|button|word|click)|nothing|less|voice|second|no form|single'], ["what they get from it", 'fewer|find|less|note|help|not again|second time|next rider'], ["that nobody watches them", 'not (watch|control|follow|track)|no control|only (the )?parcel|not where|do(es)? not (record|store)']]
+followup = { "how little it is" = "How many taps?", "what they get from it" = "And why should Imran do it?", "that nobody watches them" = "And who sees where my people are?" }
+model = "One tap more, and only at a door that was hard to find: they say one sentence, and the phone writes it down. For that the form with six fields goes away, and the next rider finds the door. We store the note with the address, not where the rider is."
+
+[[challenge]]
+who = "Vivek Rao, IT"
+question = "On Saturday you are gone. What breaks first, and what do I do then?"
+must = [["what breaks first", 'export|file|scanner|break|fail|first|missing|late'], ["how Vivek notices", 'mail|message|alarm|notice|see|alert|page|status'], ["what he does", 'start|again|command|runbook|written|restart|repeat|script|undo|step']]
+avoid = [["\"it does not break\"", 'nothing (will )?break|does not break|will not break']]
+followup = { "what breaks first" = "Nothing breaks? Really?", "how Vivek notices" = "How do I notice it? Do customers call me?", "what he does" = "And what do I type?" }
+model = "Most likely an export file is missing or half empty. Then you get an e-mail, and the page says \"as of 14:00\" instead of something wrong. The runbook has one page: one command to look, one to load the file again, which does no harm if you do it twice. We try it together on Friday."
+
+[[challenge]]
+who = "Lata Joshi, Call Centre"
+question = "In three months, how will we know that it helped?"
+must = [["what you count", 'call|failed|first try|tries|deliver|count'], ["the number of today", '\d'], ["how you compare", 'before|compare|week|hub|same|other|with and without|against']]
+followup = { "what you count" = "What exactly do you count?", "the number of today" = "And where are we today?", "how you compare" = "Maybe it only gets better because the monsoon is over." }
+model = "We count two things every week: calls per 1,000 parcels, and parcels that need more than one try. Today it is 50 calls and about 196 parcels per 1,000. We begin with one hub and compare it with the other five in the same weeks, so that the weather does not fool us."

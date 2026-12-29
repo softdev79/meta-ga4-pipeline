@@ -1,0 +1,9 @@
+{
+  "mini-1": {"provider": "pretend", "skill": 88, "latency_ms": 120, "usd_in": 0.035, "usd_out": 0.14, "note": "Small and cheap. In use since the copilot went live."},
+  "mini-2": {"provider": "pretend", "skill": 95, "latency_ms": 130, "usd_in": 0.035, "usd_out": 0.14, "note": "The next version of the same model."},
+  "mini-3": {"provider": "pretend", "skill": 72, "latency_ms": 60, "usd_in": 0.020, "usd_out": 0.08, "note": "Faster and cheaper, says the brochure."},
+  "large-1": {"provider": "pretend", "skill": 97, "latency_ms": 400, "usd_in": 0.80, "usd_out": 3.20, "note": "Good and expensive."},
+  "nova-micro": {"provider": "bedrock", "id": "amazon.nova-micro-v1:0", "usd_in": 0.035, "usd_out": 0.14},
+  "nova-lite": {"provider": "bedrock", "id": "amazon.nova-lite-v1:0", "usd_in": 0.06, "usd_out": 0.24},
+  "local-llama": {"provider": "ollama", "id": "llama3.2:3b", "usd_in": 0, "usd_out": 0, "note": "Runs on your own computer."}
+}

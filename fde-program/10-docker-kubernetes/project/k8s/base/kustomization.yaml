@@ -1,0 +1,6 @@
+# The list of all files. "overlays" take this and change only what is different on your laptop, on AWS ...
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: meridian
+labels: [{pairs: {app.kubernetes.io/part-of: meridian}}]
+resources: [namespace.yaml, config.yaml, database.yaml, prepare.yaml, api.yaml, dashboard.yaml, copilot.yaml, agent.yaml, partners.yaml, gateway.yaml, ingress.yaml, network.yaml]

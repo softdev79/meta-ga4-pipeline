@@ -1,0 +1,50 @@
+topic = "AI in large companies"
+
+[[q]]
+level = 2
+ask = "Why would you put a gateway between your applications and the language models?"
+must = [["one place for keys and rights", 'key|access|one (door|place)|right'], ["limits the costs for each feature", 'cost|budget|limit|money'], ["change the model without changing the programs", 'change|switch|replace|model'], ["plan B when a provider is down", 'fall ?back|plan b|down|another|other model']]
+model = "When five teams call models directly, nobody knows who spends what, every program has its own key, and a change of the model means five releases. A gateway is one door: each feature has its own key, its own budget and its own limit. I can change the model behind it without touching the programs, first for five percent of the people. If a provider is down, plan B answers. And I see quality, time and cost in one place. The price is that this door must never be closed, so it needs more than one copy and has to stay small."
+back = "Buy one or build one?"
+
+[[q]]
+level = 2
+ask = "A new model is cheaper. How do you bring it into production?"
+must = [["an exam with your own questions", 'exam|eval|test|own (questions|cases|data)'], ["a small part of the people first", 'canary|percent|small|part|few'], ["the same person always gets the same", 'same (person|user|customer|version)|sticky'], ["back within a minute", 'back|rollback|undo|switch']]
+model = "First the exam: our own questions, not a public ranking. In my project a cheaper model passed the general exam with 95 percent and only got 68 in the evaluation of the copilot. If it passes, five percent of the people get it, and the same person always gets the same version. I compare refusals, complaints, time and cost for some days, then twenty percent, then all. The old model stays ready, and going back is one setting, not a release. If the numbers fall at three in the morning, the system goes back by itself."
+back = "The provider changes the model without telling you. How do you notice?"
+
+[[q]]
+level = 3
+ask = "What limits how many people one graphics card can serve with a language model?"
+must = [["the memory", 'memory|vram|gb'], ["each conversation needs its own part, which grows with its length", 'kv|cache|conversation|context|length|token'], ["many answers are calculated together", 'batch|together|same time'], ["smaller numbers save memory", 'quanti|8[- ]bit|4[- ]bit|smaller']]
+model = "Mostly the memory. The model itself needs a fixed part, with 8 billion parameters in 16 bit about 16 GB. The rest is for the conversations: the KV cache keeps for every token what the model has already calculated, and it grows with the length. On a card with 24 GB that is about 42 conversations with 1,000 tokens, but only one with 32,000. Continuous batching calculates many answers together and gives seven times more tokens per second than one after the other. Quantisation to 8 or 4 bit makes room, and costs some quality that I have to measure."
+back = "What is the difference between time to first token and tokens per second?"
+
+[[q]]
+level = 3
+ask = "You have ten million vectors. How do you search them quickly?"
+must = [["an approximate index instead of comparing all", 'approximate|hnsw|ivf|index'], ["measures how many of the true ones are found", 'recall|true|found|exact|compare'], ["memory", 'memory|compress|pq|quanti|gb'], ["the filter inside the search", 'filter|allowed|rights|tenant|inside']]
+model = "Comparing all ten million is exact, but too slow. So I use an approximate index: HNSW, a graph in which I walk to the neighbours, or IVF, where I only open the nearest groups. Both have a dial between speed and recall, and I measure recall against the exact search with my own questions. Ten million vectors with 1,024 numbers need about 40 GB, so I compress them with product quantisation and compare the best hundred exactly. And the filter for rights has to work inside the search. If I filter afterwards, somebody with few rights gets two results instead of ten."
+back = "When is exact search good enough?"
+
+[[q]]
+level = 2
+ask = "What do you think of a semantic cache, which gives the same answer to similar questions?"
+must = [["saves money and time for repeated questions", 'save|cheap|quick|repeat|cost'], ["similar is not the same", 'not the same|different|number|similar|wrong'], ["the limit has to be tested with pairs", 'threshold|limit|test|pairs|measure'], ["never for personal answers", 'personal|order|user|customer|private|rights']]
+model = "It is tempting: many questions repeat, and a saved answer costs nothing. But similar is not the same. \"What does shipping cost for 300 rupees\" and \"for 900 rupees\" are 94 percent similar, and the answers differ. I tested it with pairs of questions: at every limit that saved something worth it, wrong answers came as well. So in my project we cache only the exact same question after cleaning spaces and capitals, which already saved more than half. Never for personal answers, and the model and the rights belong into the key."
+back = "Where would you use it nevertheless?"
+
+[[q]]
+level = 2
+ask = "Pay per token, or run your own model? How do you decide?"
+must = [["own cards cost also when nobody asks", 'idle|nobody|also when|fixed|hour|full'], ["counts the answers per day", 'per day|volume|how many|load|answers|million'], ["people who look after it", 'people|team|night|operate|run it|maintain'], ["reasons that are not about money", 'data|law|private|leave|own|control|latency']]
+model = "I calculate it. Per token I pay for what I use, my own cards cost the same when nobody asks. For Meridian with 4,000 answers a day a small model costs about 6 dollars a month per token, and two own cards 1,175. Even with 400,000 answers a day the small rented model is cheaper. Own cards win against an expensive large model, when they are busy all day. Then come the people who update and watch it at night. The other reason is not money: when data must not leave the building, or when I need a model that nobody offers."
+back = "What would change your calculation?"
+
+[[q]]
+level = 2
+ask = "How do you notice that the quality of an AI feature is getting worse?"
+must = [["the same exam every night", 'night|every day|exam|eval|same questions|golden'], ["what users do", 'thumb|feedback|user|complain|correct|again|copy'], ["a person reads a sample", 'sample|read|person|review'], ["an alarm with a limit", 'alarm|alert|limit|threshold|drop']]
+model = "An error in a normal program shows up as an error. Here everything stays green, and the answers are only slightly wrong. So the same exam runs every night with fixed questions, and if the result falls by more than a few points there is an alarm. During the day I watch signals: thumbs down, how often people ask again, how often the answer is \"I do not know\". And once a week a person who knows the subject reads twenty random answers. That finds things that no number shows. New documents and new questions are the most frequent cause, not the model."
+back = "What do you do on the morning after the alarm?"

@@ -1,0 +1,13 @@
+[Unit]
+Description=Check the shop, the disk, the memory and the backups
+OnFailure=meridian-alert@%n.service
+
+[Service]
+Type=oneshot
+DynamicUser=yes
+SupplementaryGroups=meridian
+EnvironmentFile=/etc/meridian-ops.env
+ExecStart=/opt/meridian-ops/health.sh $HEALTH_OPTIONS
+ProtectSystem=strict
+ProtectHome=yes
+NoNewPrivileges=yes

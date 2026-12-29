@@ -1,0 +1,7 @@
+# Every 5 seconds Prometheus visits these addresses and writes down the numbers it finds there.
+global: {scrape_interval: 5s}
+scrape_configs:
+  - job_name: api
+    dns_sd_configs: [{names: [api], type: A, port: 8000, refresh_interval: 5s}]        # all copies, however many there are
+  - job_name: gateway
+    static_configs: [{targets: ["gateway:8400"]}]

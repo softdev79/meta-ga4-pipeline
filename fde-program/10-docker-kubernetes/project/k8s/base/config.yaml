@@ -1,0 +1,9 @@
+# Settings that are not secret. The secrets are in the Secret "meridian". cluster.sh makes it from your .env file, so it never gets into Git.
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: settings}
+data:
+  MERIDIAN_ENV: prod
+  MERIDIAN_URL: http://api:8000             # inside the cluster, a Service is found by its name
+  COPILOT_URL: http://copilot:8100
+  PARTNERS_URL: http://partners:8300

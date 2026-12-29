@@ -1,0 +1,34 @@
+# The shipping company and the CRM of Module 6. In real life they are somewhere else. Here they are a second start command of the agent's image.
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: partners, labels: {app: partners}}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: partners}}
+  template:
+    metadata: {labels: {app: partners}}
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: partners
+          image: meridian/agent
+          command: [python, -m, mocks, 0.0.0.0]
+          ports: [{containerPort: 8300}]
+          envFrom: [{configMapRef: {name: settings}}]
+          env:
+            - {name: MERIDIAN_DEMO_PASSWORD, valueFrom: {secretKeyRef: {name: meridian, key: DEMO_PASSWORD}}}
+            - {name: SWIFTSHIP_KEY, valueFrom: {secretKeyRef: {name: meridian, key: SWIFTSHIP_KEY}}}
+            - {name: DESKPOINT_SECRET, valueFrom: {secretKeyRef: {name: meridian, key: DESKPOINT_SECRET}}}
+          readinessProbe: {tcpSocket: {port: 8300}, periodSeconds: 3}
+          resources: {requests: {cpu: 20m, memory: 64Mi}, limits: {memory: 200Mi}}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          volumeMounts: [{name: tmp, mountPath: /tmp}]
+      volumes: [{name: tmp, emptyDir: {}}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: partners}
+spec:
+  selector: {app: partners}
+  ports: [{port: 8300}]

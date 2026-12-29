@@ -1,0 +1,43 @@
+# A sample. It does nothing here. To use it, copy it to .github/workflows/release-to-aws.yml of your repository.
+#
+# Before the first run:
+#   1. In live/terraform.tfvars set "github", then: terraform apply
+#   2. GitHub, Settings, Environments: make one with the name "live". Under "Required reviewers" choose who has to say yes
+#   3. In that environment add the variables from: terraform -chdir=live output release
+#      (REGISTRY, BUCKET, DOCUMENT, SERVER, ROLE, REGION). They are addresses, not secrets. There is no AWS key anywhere
+name: Release to AWS
+on:
+  push: {branches: [main]}
+  workflow_dispatch:
+    inputs:
+      release: {description: "Empty: this commit. To go back: the number of an old release", required: false}
+permissions: {contents: read}
+concurrency: {group: live}                                  # never two releases at the same time
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - run: |
+          cd "$(dirname "$(git ls-files '*03-platform-backend/project/pytest.ini')")"
+          python3 -m venv /tmp/venv && /tmp/venv/bin/pip install -q -r requirements.txt && /tmp/venv/bin/pytest -q
+  release:
+    needs: test
+    environment: live                                       # the run waits here until somebody says yes. AWS checks this word too
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions: {contents: read, id-token: write}          # id-token: GitHub may write the signed letter for AWS
+    steps:
+      - uses: actions/checkout@v6
+      - uses: aws-actions/configure-aws-credentials@v6
+        with: {role-to-assume: "${{ vars.ROLE }}", aws-region: "${{ vars.REGION }}"}
+      - run: $(git ls-files '*11-aws-terraform/project/release.sh') ${WANTED:+"$WANTED"}
+        env:
+          WANTED: ${{ inputs.release }}                     # through the environment, never straight into the script: a "; rm -rf" in the box stays a text
+          REGISTRY: ${{ vars.REGISTRY }}
+          BUCKET: ${{ vars.BUCKET }}
+          DOCUMENT: ${{ vars.DOCUMENT }}
+          SERVER: ${{ vars.SERVER }}
+          REGION: ${{ vars.REGION }}
