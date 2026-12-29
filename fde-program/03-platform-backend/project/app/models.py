@@ -17,6 +17,14 @@ class User(Base):
     password_hash: Mapped[str]
 
 
+class WrongLogin(Base):
+    """How often somebody tried a wrong password for a name. Also for names that do not exist, otherwise the answer would tell which ones do."""
+    __tablename__ = "wrong_logins"
+    username: Mapped[str] = mapped_column(String(40), primary_key=True)
+    tries: Mapped[int]
+    last_at: Mapped[datetime] = mapped_column(UtcDateTime)
+
+
 class Customer(Base):
     __tablename__ = "customers"  # no name, phone or full email: this service does not need them, so it does not hold them
     customer_id: Mapped[int] = mapped_column(primary_key=True)

@@ -81,3 +81,40 @@ def test_kpis_add_up(api, new_order):
     assert (sum(before["by_status"].values()), sum(after["by_status"].values())) == (200, 201)
     assert after["orders_24h"] == before["orders_24h"] + 1
     assert after["value_24h_paise"] == before["value_24h_paise"] + order["total_paise"]
+
+
+def test_guessing_passwords_gets_slow_after_five_wrong_tries(client, monkeypatch):
+    from datetime import timedelta
+
+    from app.api import auth
+    login = lambda name, word: client.post("/api/auth/login", json={"username": name, "password": word})
+    assert [login("priya", f"wrong-{n}").status_code for n in range(6)] == [401] * 5 + [429]
+    blocked = login("priya", "test-password")                    # even the right one has to wait now
+    assert blocked.status_code == 429 and 1 <= int(blocked.headers["Retry-After"]) <= 31
+    assert login("arjun", "test-password").status_code == 200    # the others are not disturbed
+    assert [login("nobody", "x").status_code for _ in range(6)] == [401] * 5 + [429]      # the same answers for a name that does not exist
+    monkeypatch.setattr(auth, "PAUSE", timedelta(0))
+    assert login("priya", "test-password").status_code == 200 and login("priya", "wrong").status_code == 401      # counted from zero again
+
+
+def test_the_server_starts_without_a_database_and_recovers_by_itself(database_url, tmp_path):
+    """Found on a game day (Module 12): it used to crash, and Kubernetes waited longer and longer before each new start."""
+    import time
+
+    from fastapi.testclient import TestClient
+
+    from app.config import Settings
+    from app.main import create_app
+    place = tmp_path / "not-there-yet"
+    app = create_app(Settings(database_url=f"sqlite:///{place}/late.db", relay_seconds=0.05))
+    with TestClient(app, raise_server_exceptions=False) as late:
+        assert late.get("/healthz").status_code == 200 and late.get("/readyz").status_code == 503 and late.get("/metrics").status_code == 200
+        answer = late.post("/api/auth/login", json={"username": "priya", "password": "x"})
+        assert answer.status_code == 503 and answer.json()["code"] == "database_unavailable" and answer.headers["Retry-After"] == "3"
+        place.mkdir()                                            # now the database can be reached
+        for _ in range(40):
+            if late.get("/readyz").status_code == 200 and late.post("/api/auth/login", json={"username": "priya", "password": "x"}).status_code == 401:
+                break
+            time.sleep(0.1)
+        else:
+            raise AssertionError("it did not recover")

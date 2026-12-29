@@ -1,9 +1,12 @@
 """For machines, not people: load balancers, Kubernetes and Prometheus. Served outside /api so it is never made public."""
 from __future__ import annotations
 
+import contextlib
+
 from fastapi import APIRouter, Request, Response
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from sqlalchemy import select
+from sqlalchemy.exc import OperationalError
 
 from .. import observability as obs
 from .deps import Db
@@ -31,7 +34,8 @@ def ready(db: Db, response: Response) -> dict:
 
 @router.get("/metrics")
 def metrics(request: Request) -> Response:
-    waiting, age = request.app.state.relay.waiting()
-    obs.EVENTS_WAITING.set(waiting)
-    obs.EVENTS_AGE.set(age)
+    with contextlib.suppress(OperationalError):      # when the database is away we need the other numbers more than ever
+        waiting, age = request.app.state.relay.waiting()
+        obs.EVENTS_WAITING.set(waiting)
+        obs.EVENTS_AGE.set(age)
     return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)

@@ -37,7 +37,8 @@ class Database:
     def __init__(self, url: str):
         self.is_sqlite = url.startswith("sqlite")
         options = {"connect_args": {"check_same_thread": False, "timeout": 15}} if self.is_sqlite else \
-                  {"pool_size": 10, "max_overflow": 10, "pool_pre_ping": True}
+                  {"pool_size": 10, "max_overflow": 10, "pool_pre_ping": True,      # a dead line says nothing at all, so we need our own time limits
+                   "connect_args": {"connect_timeout": 3, "tcp_user_timeout": 5000}}
         self.engine = create_engine(url, **options)
         if self.is_sqlite:
             self._teach_sqlite_manners()

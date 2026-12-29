@@ -202,10 +202,11 @@ def oops() -> None:
     shop = Shop(first=5001)
     time.sleep(4)
     before = ask("db-a", "select count(*) from orders")[0][0]
+    known = numbers("db-a")
     print(f"Today: customers order, now there are {before:,} orders.\n\nA new colleague wants to delete one test order, and forgets the WHERE:  DELETE FROM orders")
     ask("db-a", "DELETE FROM orders")
     time.sleep(0.5)
-    print(f"Half a second later the copy, db-b, has {len(numbers('db-b')):,} orders. A copy repeats every mistake. A copy is not a backup.")
+    print(f"Half a second later the copy, db-b, still knows {len(known & numbers('db-b')):,} of them. A copy repeats every mistake. A copy is not a backup.")
     time.sleep(2)
     shop.close()
     start = time.monotonic()
