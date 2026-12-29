@@ -1,8 +1,7 @@
 import json
 
-import pytest
-
 import gameday
+import pytest
 
 
 def customers(visits):

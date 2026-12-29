@@ -8,6 +8,9 @@
 | **You need** | An [AWS account](../../00-start-here/03-aws-account.md), lesson 7.4 |
 | **You learn** | A queue that nobody has to look after, and what to do with broken orders |
 
+> [!TIP]
+> You want to spend nothing at all? Then skip this lab for now, and do it when you begin Module 11. [Why](../../00-start-here/03-aws-account.md#first-when-do-you-open-it)
+
 ![What you build](../images/aws.png)
 
 No server is needed, also not the one from Module 3.

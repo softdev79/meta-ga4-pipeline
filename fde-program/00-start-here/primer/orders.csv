@@ -1,0 +1,31 @@
+order,customer,product,pieces,price,warehouse
+1001,Farhan,"Tea cup, set of 6",1,599,Gurugram
+1002,Hari,"Tea cup, set of 6",1,599,Bengaluru
+1003,Bharat,Steel pan 24 cm,1,1299,Bhiwandi
+1004,Gauri,Pressure cooker 5 L,1,2199,Gurugram
+1005,Deepak,Steel pan 24 cm,2,1299,Bengaluru
+1006,Esha,Kettle 1.5 L,2,899,Bengaluru
+1007,Bharat,Pressure cooker 5 L,1,2199,Bengaluru
+1008,Hari,"Tea cup, set of 6",two,599,Bengaluru
+1009,Anita,Kettle 1.5 L,1,899,Bengaluru
+1010,Chitra,Kettle 1.5 L,1,899,Bhiwandi
+1011,Deepak,Lunch box,1,349,Bengaluru
+1012,Esha,Kettle 1.5 L,2,899,Bengaluru
+1013,Chitra,Lunch box,2,349,Bengaluru
+1014,Farhan,Lunch box,1,349,Bhiwandi
+1015,Anita,"Tea cup, set of 6",2,599,Gurugram
+1016,Esha,Lunch box,1,349,Bhiwandi
+1017,Farhan,Lunch box,-1,349,Bengaluru
+1018,Chitra,Pressure cooker 5 L,2,2199,Bengaluru
+1019,Farhan,Lunch box,1,349,Bhiwandi
+1020,Gauri,Steel pan 24 cm,2,1299,Bhiwandi
+1021,Anita,Pressure cooker 5 L,2,2199,Bhiwandi
+1022,Chitra,Steel pan 24 cm,3,1299,Gurugram
+1023,Deepak,Kettle 1.5 L,1,899,
+1024,Farhan,Lunch box,2,349,Gurugram
+1025,Bharat,Lunch box,2,349,Gurugram
+1026,Anita,Lunch box,1,349,Bhiwandi
+1027,Farhan,Steel pan 24 cm,1,1299,Gurugram
+1028,Chitra,"Tea cup, set of 6",1,599,Bhiwandi
+1029,Bharat,Lunch box,3,349,Bhiwandi
+1030,Chitra,Lunch box,1,349,Bengaluru

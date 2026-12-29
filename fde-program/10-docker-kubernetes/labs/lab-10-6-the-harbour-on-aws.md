@@ -8,6 +8,9 @@
 | **You need** | An [AWS account](../../00-start-here/03-aws-account.md), your public copy of the repository, lab 10.3 |
 | **You learn** | A real Kubernetes on a real server, without a single open port |
 
+> [!TIP]
+> You want to spend nothing at all? Then skip this lab for now, and do it when you begin Module 11. [Why](../../00-start-here/03-aws-account.md#first-when-do-you-open-it)
+
 The large Kubernetes of AWS, EKS, costs 0.10 USD per hour for the control alone, and it is not part of the free offers. k3s on one server does the same for learning: the same files, the same commands. (In Module 11 there is an optional EKS sprint.)
 
 ## Step 1: Start it

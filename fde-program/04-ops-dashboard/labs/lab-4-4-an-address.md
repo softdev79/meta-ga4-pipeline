@@ -8,6 +8,9 @@
 | **You need** | Lab 3.4, lesson 4.9, your own copy of this repository on GitHub |
 | **You learn** | To publish a website with an API behind one HTTPS address |
 
+> [!TIP]
+> You want to spend nothing at all? Then skip this lab for now, and do it when you begin Module 11. [Why](../../00-start-here/03-aws-account.md#first-when-do-you-open-it)
+
 At the end Arjun can open your page on the telephone.
 
 ![What you build](../images/cloudfront.png)

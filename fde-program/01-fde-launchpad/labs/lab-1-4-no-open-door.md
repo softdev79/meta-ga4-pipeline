@@ -8,6 +8,9 @@
 | **You need** | An AWS account that is ready ([this page](../../00-start-here/03-aws-account.md)). Nothing on your own computer |
 | **You learn** | To work on a server that nobody can reach from the internet |
 
+> [!TIP]
+> You want to spend nothing at all? Then skip this lab for now, and do it when you begin Module 11. [Why](../../00-start-here/03-aws-account.md#first-when-do-you-open-it)
+
 Harish says: "No door from the internet, not for one minute." In this lab you build exactly that, and then you still work with the database.
 
 PostgreSQL plays the part of SQL Server here, because SQL Server needs more memory than the smallest server has. The way through the network is the same.
@@ -17,8 +20,8 @@ PostgreSQL plays the part of SQL Server here, because SQL Server needs more memo
 Sign in to AWS with your own user (not the root user). Choose the region **N. Virginia (us-east-1)** at the top right. Then click on the terminal symbol `>_` in the bar at the top. A Linux terminal opens in your browser. It is free and already signed in as you.
 
 ```bash
-git clone --depth 1 https://github.com/softdev79/meta-ga4-pipeline.git
-cd meta-ga4-pipeline/fde-program/tools/aws
+git clone --depth 1 https://github.com/YOUR-NAME/YOUR-REPO.git code
+cd code/fde-program/tools/aws
 python3 -m pip install --user --quiet boto3
 python3 doctor.py
 ```

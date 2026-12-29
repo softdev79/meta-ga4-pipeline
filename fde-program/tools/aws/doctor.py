@@ -29,7 +29,7 @@ def attempt(fn, *args, **kwargs):
 def check_identity(session) -> list[tuple[str, str]]:
     who, problem = attempt(session.client("sts").get_caller_identity)
     if problem:
-        return [(BAD, f"No working AWS credentials ({problem}). Run: aws configure sso   or   aws configure")]
+        return [(BAD, f"No working AWS credentials ({problem}). On your own computer run: aws login   In CloudShell you are signed in already")]
     lines = [(OK, f"Signed in to account ending {who['Account'][-4:]} as {who['Arn'].split(':', 5)[-1]}")]
     if who["Arn"].endswith(":root"):
         lines.append((BAD, "You are using the root user. Create an admin user first (Start Here, lesson 3)."))

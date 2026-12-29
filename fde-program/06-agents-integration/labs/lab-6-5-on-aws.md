@@ -8,6 +8,9 @@
 | **You need** | Lab 5.5 (three stacks) and lab 6.2 |
 | **You learn** | To run a workflow that waits for hours, without a computer that waits for hours |
 
+> [!TIP]
+> You want to spend nothing at all? Then skip this lab for now, and do it when you begin Module 11. [Why](../../00-start-here/03-aws-account.md#first-when-do-you-open-it)
+
 ![What you build](../images/aws.png)
 
 A refund that waits for Priya over the weekend costs you nothing here. No program is running. The state lies in a table.

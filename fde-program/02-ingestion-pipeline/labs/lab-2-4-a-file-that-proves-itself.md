@@ -8,6 +8,9 @@
 | **You need** | An AWS account that is ready ([this page](../../00-start-here/03-aws-account.md)), an e-mail address, lab 2.1 and lesson 2.9 |
 | **You learn** | To receive files that you do not trust, and to notice when nothing comes |
 
+> [!TIP]
+> You want to spend nothing at all? Then skip this lab for now, and do it when you begin Module 11. [Why](../../00-start-here/03-aws-account.md#first-when-do-you-open-it)
+
 The clean data has to travel to the cloud every night. You build the place where it arrives, somebody who counts again, and an alarm clock.
 
 ## Step 1: Open CloudShell and get the program
@@ -15,8 +18,8 @@ The clean data has to travel to the cloud every night. You build the place where
 Sign in to AWS with your own user, choose the region **N. Virginia (us-east-1)**, and open the terminal `>_` in the bar at the top.
 
 ```bash
-git clone --depth 1 https://github.com/softdev79/meta-ga4-pipeline.git
-cd meta-ga4-pipeline/fde-program
+git clone --depth 1 https://github.com/YOUR-NAME/YOUR-REPO.git code
+cd code/fde-program
 python3 --version
 ```
 

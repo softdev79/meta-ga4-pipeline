@@ -8,6 +8,9 @@
 | **You need** | Lab 4.4 (backend and dashboard stacks), lesson 5.9 |
 | **You learn** | To run AI without a server, and to know the price of one answer |
 
+> [!TIP]
+> You want to spend nothing at all? Then skip this lab for now, and do it when you begin Module 11. [Why](../../00-start-here/03-aws-account.md#first-when-do-you-open-it)
+
 ![What you build](../images/aws.png)
 
 ## Step 1: The stacks you need

@@ -8,6 +8,9 @@
 | **You need** | An [AWS account](../../00-start-here/03-aws-account.md), your copy of this repository on GitHub as a public one, labs 9.3 and 9.4 |
 | **You learn** | Public and private subnets, your own NAT router, servers without any open door, backups that a thief cannot delete |
 
+> [!TIP]
+> You want to spend nothing at all? Then skip this lab for now, and do it when you begin Module 11. [Why](../../00-start-here/03-aws-account.md#first-when-do-you-open-it)
+
 ![What you build](../images/aws.png)
 
 The usual thing would be a NAT gateway: 0.045 USD per hour, about 33 USD per month, plus each gigabyte. Our router is a small Linux server that does the same for about a third of that, and here you can look inside. For a large company the gateway is right: nobody has to look after it.

@@ -4,7 +4,6 @@ import sys
 from pathlib import Path
 
 import pytest
-
 from interview import __main__ as i
 
 HERE = Path(__file__).parents[1]

@@ -5,7 +5,6 @@ from collections import Counter, defaultdict
 from datetime import datetime
 
 import pytest
-
 from fdelab import __main__ as main
 from fdelab import data, engine, speech
 

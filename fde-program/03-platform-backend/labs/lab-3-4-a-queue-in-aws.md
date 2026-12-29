@@ -8,6 +8,9 @@
 | **You need** | An AWS account that is ready ([this page](../../00-start-here/03-aws-account.md)), your own copy of this repository on GitHub, lessons 3.6 and 3.9 |
 | **You learn** | To run API and worker as two programs, and what happens when one of them breaks |
 
+> [!TIP]
+> You want to spend nothing at all? Then skip this lab for now, and do it when you begin Module 11. [Why](../../00-start-here/03-aws-account.md#first-when-do-you-open-it)
+
 The backend runs on a small server with **no open door at all**. You reach it through AWS itself. Between the API and the worker there is a real queue.
 
 ## Step 1: Build it

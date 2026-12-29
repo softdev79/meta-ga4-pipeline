@@ -1,5 +1,4 @@
 import pytest
-
 import sums.__main__ as sums
 
 

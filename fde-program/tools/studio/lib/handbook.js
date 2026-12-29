@@ -54,7 +54,7 @@ li.todo{list-style:none;position:relative} li.todo::before{content:"";position:a
 
 function chaptersOf(nr) {
   const base = path.join(ROOT, folder(nr)), list = (dir) => (fs.existsSync(path.join(base, dir)) ? fs.readdirSync(path.join(base, dir)).filter((f) => f.endsWith(".md")).sort().map((f) => path.join(base, dir, f)) : []);
-  const files = [["", [path.join(base, "README.md")]], ["Lessons", list("lessons")], ["Labs", list("labs")], ["Project", [path.join(base, "project/README.md")]], ["Templates", list("templates")], ["Quiz", [path.join(base, "quiz.md")]]];
+  const files = [["", [path.join(base, "README.md"), ...(fs.existsSync(base) ? fs.readdirSync(base).filter((f) => /^\d\d-.*\.md$/.test(f)).sort().map((f) => path.join(base, f)) : [])]], ["Lessons", list("lessons")], ["Labs", list("labs")], ["Project", [path.join(base, "project/README.md")]], ["Templates", list("templates")], ["Quiz", [path.join(base, "quiz.md")]]];
   return files.flatMap(([part, all]) => all.filter((f) => fs.existsSync(f)).map((file) => ({ part, file, id: `c-${slug(path.relative(base, file).replace(/[/.]/g, " "))}` })));
 }
 
@@ -92,7 +92,7 @@ async function print(b, { chapters, title, sub, mark, scene, foot, out }) {
 
 async function build(b, nr, content) {
   const base = path.join(ROOT, folder(nr)), chapters = chaptersOf(nr);
-  if (!chapters.length || !content.book) return;
+  if (!chapters.length || !content.book || content.handbook === false) return;
   const scene = path.join(base, "images/cover.jpg");
   await print(b, { chapters, ...content.book, scene: fs.existsSync(scene) ? scene : null, foot: `${content.book.mark}   ${content.book.title}`, out: path.join(base, "handbook", `${path.basename(base)}-handbook.pdf`) });
 }

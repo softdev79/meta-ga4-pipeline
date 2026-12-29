@@ -1,7 +1,8 @@
+// node books.js guide          the overview of the whole program as one PDF
 // node books.js interview      the 109 questions and answers of the interview trainer as one PDF
 const { execFileSync } = require("child_process");
 const fs = require("fs"), os = require("os"), path = require("path");
-const { ROOT, folder } = require("./lib/brand");
+const { ROOT, FOLDERS, folder } = require("./lib/brand");
 const { browser } = require("./lib/pictures");
 const { print } = require("./lib/handbook");
 
@@ -36,7 +37,14 @@ The answers speak about Meridian, the invented client of this program. Tell your
   fs.rmSync(dir, { recursive: true });
 }
 
-const all = { interview };
+async function guide(b) {
+  const file = (...p) => path.join(ROOT, ...p), start = folder("00"), of = (part, files) => files.map((f) => ({ part, file: f, id: `g-${path.relative(ROOT, f).replace(/[^a-z0-9]/gi, "-")}` }));
+  const chapters = [...of("The program", [file("README.md"), ...["07-meridian.md", "08-study-plan.md", "05-free-tier-ledger.md"].map((f) => file(start, f))]),
+    ...of("The modules", FOLDERS.slice(1).map((f) => file(f, "README.md"))), ...of("More", [file("fde-lab/README.md"), file(start, "06-glossary.md")])];
+  await print(b, { chapters, mark: "FDE", title: "The Program Guide", sub: "Become a Forward Deployed Engineer: fourteen modules, one client, one free account", scene: file(start, "images/cover.jpg"), foot: "FDE   The Program Guide", out: file(start, "handbook/program-guide.pdf") });
+}
+
+const all = { guide, interview };
 (async () => {
   const b = await browser();
   for (const name of process.argv[2] ? [process.argv[2]] : Object.keys(all)) await all[name](b);
