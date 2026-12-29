@@ -1,0 +1,7 @@
+- {op: add, path: /spec/template/spec/containers/0/envFrom/-, value: {configMapRef: {name: place}}}
+- op: test                              # is number 1 still the address of the database? If not, stop
+  path: /spec/template/spec/containers/0/env/1/name
+  value: MERIDIAN_DATABASE_URL
+- op: replace                           # sslmode=require: never talk to the database without encryption
+  path: /spec/template/spec/containers/0/env/1/value
+  value: postgresql+psycopg://meridian:$(POSTGRES_PASSWORD)@$(DATABASE_HOST)/meridian?sslmode=require

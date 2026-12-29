@@ -1,0 +1,17 @@
+# A sample. It does nothing here. To use it, copy it to .github/workflows/check.yml of your repository.
+# For every pull request: is the infrastructure code still fine? It has no AWS rights at all, because a pull request may contain anybody's code.
+name: Check the infrastructure
+on:
+  pull_request:
+    paths: ["**/11-aws-terraform/**"]
+permissions: {contents: read}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: hashicorp/setup-terraform@v3
+        with: {terraform_wrapper: false}
+      - run: $(git ls-files '*11-aws-terraform/project/check.sh')

@@ -27,3 +27,6 @@ credentials
 # files that the labs write
 exports/
 .kubeconfig
+rescued-orders.csv
+*.tfvars
+backend.hcl

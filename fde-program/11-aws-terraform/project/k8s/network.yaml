@@ -1,0 +1,10 @@
+# The database and the cache live outside the cluster, in our two private subnets. Only the backend may go there.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: to-the-private-subnets}
+spec:
+  podSelector: {matchExpressions: [{key: app, operator: In, values: [api, prepare]}]}
+  policyTypes: [Egress]
+  egress:
+    - to: [{ipBlock: {cidr: 10.70.11.0/24}}, {ipBlock: {cidr: 10.70.12.0/24}}]
+      ports: [{protocol: TCP, port: 5432}, {protocol: TCP, port: 6379}]

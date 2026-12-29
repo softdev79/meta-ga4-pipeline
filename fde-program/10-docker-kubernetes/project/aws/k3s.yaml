@@ -33,7 +33,11 @@ Resources:
     Properties: {VpcId: !Ref Vpc, InternetGatewayId: !Ref Gateway}
   Subnet:
     Type: AWS::EC2::Subnet
-    Properties: {VpcId: !Ref Vpc, CidrBlock: 10.60.0.0/26, MapPublicIpOnLaunch: true}
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.60.0.0/26
+      MapPublicIpOnLaunch: true
+      AvailabilityZone: !Select [0, !GetAZs ""]   # without this line AWS picks any zone, and one of them (often us-east-1e) does not have our server type
   Routes:
     Type: AWS::EC2::RouteTable
     Properties: {VpcId: !Ref Vpc}

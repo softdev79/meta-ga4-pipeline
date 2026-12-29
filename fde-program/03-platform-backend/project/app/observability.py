@@ -22,6 +22,7 @@ ORDERS = Counter("orders_placed_total", "Orders placed", ["warehouse"])
 REFUSED = Counter("orders_refused_total", "Orders refused", ["code"])
 EVENTS_WAITING = Gauge("outbox_events_waiting", "Events saved but not delivered yet")
 EVENTS_AGE = Gauge("outbox_oldest_event_seconds", "Age of the oldest undelivered event")
+CACHE = Counter("cache_answers_total", "What the shared cache did", ["result"])
 DASHBOARDS = Gauge("live_connections", "Open WebSocket connections")
 
 STANDARD = set(vars(logging.makeLogRecord({}))) | {"message", "asctime", "color_message"}

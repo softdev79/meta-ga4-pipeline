@@ -108,3 +108,23 @@ def test_compose_opens_doors_only_on_this_computer():
         assert all(str(p).startswith("127.0.0.1:") for p in service.get("ports", [])), name
         assert ":latest" not in service["image"], name
     assert services["db"]["networks"] == ["data"]
+
+
+# What a module installs for itself, but the image does not need. Everything else must be in the image.
+NOT_IN_THE_IMAGE = {
+    "backend": ("03-platform-backend", {"pytest", "moto"}),
+    "copilot": ("05-production-rag", {"pytest", "httpx2"}),                                                        # httpx2: only for the tests
+    "agent": ("06-agents-integration", {"pytest", "moto", "langgraph-checkpoint-aws", "mangum"}),                  # the last two: only on Lambda
+    "gateway": ("08-enterprise-ai-architecture", {"pytest", "moto", "httpx2", "numpy", "faiss-cpu", "mangum"}),    # numpy, faiss: only for the experiments
+}
+
+
+@pytest.mark.parametrize("name", NOT_IN_THE_IMAGE)
+def test_the_image_knows_every_package_of_the_module(name):
+    """This happened to us: the backend got a cache, "redis" went into requirements.txt, and nobody told the image."""
+    packages = lambda file: {re.match(r"[\w-]+", line).group().lower().replace("_", "-") for line in file.read_text(encoding="utf-8").splitlines() if re.match(r"\w", line)}
+    module, not_needed = NOT_IN_THE_IMAGE[name]
+    lists = PROJECT / "images/requirements"
+    wanted = packages(PROJECT.parents[1] / module / "project/requirements.txt") - not_needed
+    assert wanted == packages(lists / f"{name}.in"), "put it into images/requirements/*.in too, then run ./images/lock.sh"
+    assert wanted <= packages(lists / f"{name}.txt"), "run ./images/lock.sh"

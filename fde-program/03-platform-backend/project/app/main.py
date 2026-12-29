@@ -10,6 +10,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import observability, realtime
 from .api import auth, health, ops, orders, payments, stock
+from .cache import Cache
 from .config import Settings
 from .db import Database
 from .errors import Problem, to_response
@@ -36,6 +37,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(title="Meridian Platform API", version="1.0", lifespan=lifespan)
     app.state.settings, app.state.db, app.state.hub, app.state.relay = settings, db, hub, relay
+    app.state.cache = Cache(settings.cache_url)
     app.add_exception_handler(Problem, to_response)
     app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_methods=["GET", "POST"],
                        allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "X-Request-ID"],

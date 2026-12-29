@@ -23,6 +23,7 @@ PyJWT==2.15.1
 python-dateutil==4.0.0
 python-dotenv==1.2.5
 PyYAML==6.0.5
+redis==8.2.1
 s3transfer==0.19.5
 SQLAlchemy==2.1.10
 starlette==1.11.2

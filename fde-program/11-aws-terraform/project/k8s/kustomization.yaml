@@ -1,0 +1,17 @@
+# Meridian on AWS. The same files as in Module 10, with one big difference: the database is not in the cluster any more, AWS looks after it.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: meridian
+resources: [../../../10-docker-kubernetes/project/k8s/base, network.yaml]
+patches:
+  - patch: |
+      {apiVersion: apps/v1, kind: StatefulSet, metadata: {name: db}, $patch: delete}
+  - patch: |
+      {apiVersion: v1, kind: Service, metadata: {name: db}, $patch: delete}
+  - patch: |
+      {apiVersion: networking.k8s.io/v1, kind: NetworkPolicy, metadata: {name: to-db}, $patch: delete}
+  # The address of the database and of the cache come from the ConfigMap "place". The server makes it from what Terraform wrote down.
+  - path: outside-database.yaml
+    target: {kind: Deployment, name: api}
+  - path: outside-database.yaml
+    target: {kind: Job, name: prepare}

@@ -1,0 +1,44 @@
+# Two database servers, "db-a" and "db-b". Which one is the boss changes during the lab, so they are not called primary and standby.
+# "distance" sits on the line between them and makes every message late, as if the second server stood in another city.
+name: meridian-replica
+
+x-postgres: &postgres
+  image: postgres:17-alpine
+  entrypoint: [sh, /start.sh]
+  mem_limit: 300m
+  healthcheck: {test: [CMD, pg_isready, -q, -U, meridian, -h, 127.0.0.1], interval: 1s, timeout: 2s, retries: 60}
+
+x-settings: &settings                                # passwords for a lab that listens only on your own computer
+  POSTGRES_USER: meridian
+  POSTGRES_PASSWORD: lab-only
+  POSTGRES_DB: meridian
+  POSTGRES_INITDB_ARGS: --data-checksums             # pg_rewind, the repair tool, needs this
+  PGPASSWORD: lab-only
+
+services:
+  db-a:
+    <<: *postgres
+    environment: {<<: *settings, ME: db-a}
+    volumes: [disk-a:/var/lib/postgresql/data, archive:/archive, ./start.sh:/start.sh:ro]
+    ports: ["127.0.0.1:5441:5432"]
+  distance:
+    image: python:3.13-alpine
+    command: [python, -u, /distance.py]
+    environment: {MS: "${DISTANCE_MS:-1}", TO: db-a}
+    volumes: [./distance.py:/distance.py:ro]
+    stop_signal: SIGKILL
+  db-b:
+    <<: *postgres
+    environment: {<<: *settings, ME: db-b, COPY_FROM: distance}
+    volumes: [disk-b:/var/lib/postgresql/data, archive:/archive, ./start.sh:/start.sh:ro]
+    ports: ["127.0.0.1:5442:5432"]
+    depends_on: {db-a: {condition: service_healthy}, distance: {condition: service_started}}
+  restored:                                          # only for "oops": a third server, made from last night's backup and the diary
+    <<: *postgres
+    profiles: [restore]
+    environment: {<<: *settings, ME: restored, RESTORE_UNTIL: "${RESTORE_UNTIL:-}"}
+    volumes: [archive:/archive, ./start.sh:/start.sh:ro]
+    tmpfs: [/var/lib/postgresql/data]
+    ports: ["127.0.0.1:5443:5432"]
+
+volumes: {disk-a: {}, disk-b: {}, archive: {}}

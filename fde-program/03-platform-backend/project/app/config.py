@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     token_minutes: int = 480
     cors_origins: list[str] = ["http://localhost:5173"]
     event_queue_url: str | None = None  # set it, and events also go to Amazon SQS
+    cache_url: str | None = None  # set it, and all copies of this server share one cache (Module 11)
     relay_seconds: float = 0.2
     dashboard_dir: str | None = None  # set it, and this server also serves the Module 4 dashboard
     log_level: str = "INFO"

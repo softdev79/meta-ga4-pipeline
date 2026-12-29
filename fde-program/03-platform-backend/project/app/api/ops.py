@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from sqlalchemy import func, select
 
 from ..db import utcnow
@@ -16,8 +16,12 @@ LATE_AFTER_HOURS = 24
 
 
 @router.get("/kpis")
-def kpis(db: Db, _: Me) -> dict:
-    """The numbers Arjun asks for every morning, in one call."""
+def kpis(request: Request, db: Db, _: Me) -> dict:
+    """The numbers Arjun asks for every morning, in one call. Every open dashboard asks again and again, so a shared cache helps here."""
+    return request.app.state.cache.remember("ops:kpis", 3, lambda: count_everything(db))
+
+
+def count_everything(db) -> dict:
     now = utcnow()
     day_ago = now - timedelta(hours=24)
     with db.read() as s:
