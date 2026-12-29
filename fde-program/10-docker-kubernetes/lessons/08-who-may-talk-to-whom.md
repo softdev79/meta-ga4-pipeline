@@ -87,7 +87,7 @@ Whoever may read Secrets reads your passwords. So:
 - **Never into Git.** We create it from `.env`, beside of Git.
 - **Few people** may read them. Seeing pods and seeing Secrets are two different rights.
 - **Encrypted on the disk** of the cluster: k3s does it with `--secrets-encryption`.
-- In large companies they come from a safe outside (AWS Secrets Manager, Module 11).
+- In large companies they come from a safe outside (AWS Parameter Store or Secrets Manager, Module 11).
 
 ## One hop to the crown
 

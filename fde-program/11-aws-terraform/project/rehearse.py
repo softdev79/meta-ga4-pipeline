@@ -2,6 +2,7 @@
 
     pip install -r requirements.txt
     python rehearse.py              build it, change something by hand, look what Terraform says, take everything away
+    python rehearse.py --first      lab 11.1: an empty pretend AWS and the folder first-steps, in a shell of your own
     python rehearse.py --shell      build it, and give me a shell in which "aws" and "terraform" talk to the pretend AWS
     python rehearse.py --eks        the same for the EKS sprint
 
@@ -114,6 +115,7 @@ def pretend_aws() -> dict:
 def main(argv: list[str] | None = None) -> int:
     sys.stdout.reconfigure(line_buffering=True)
     ask = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ask.add_argument("--first", action="store_true")
     ask.add_argument("--shell", action="store_true")
     ask.add_argument("--eks", action="store_true")
     want = ask.parse_args(argv)
@@ -122,9 +124,10 @@ def main(argv: list[str] | None = None) -> int:
     with tempfile.TemporaryDirectory(prefix="meridian-rehearsal-") as folder:
         copy = Path(folder) / "project"                                         # a copy, so that your real state is never touched
         shutil.copytree(HERE, copy, ignore=shutil.ignore_patterns(".terraform", "*.tfstate*", "*.tfvars", "backend.hcl", "cost", "ci", "k8s"))
-        place = copy / ("eks-sprint" if want.eks else "live")
-        (place / "override.tf").write_text('terraform {\n  backend "local" {}\n}\n')
-        if not want.eks:
+        place = copy / ("first-steps" if want.first else "eks-sprint" if want.eks else "live")
+        if not want.first:
+            (place / "override.tf").write_text('terraform {\n  backend "local" {}\n}\n')
+        if not (want.eks or want.first):
             (place / "terraform.tfvars").write_text('alert_email = "you@example.com"\ncache = true\n'
                                                     'github = { owner = "you", repository = "your-repo", owner_id = 1, repository_id = 2 }\n')
 
@@ -139,6 +142,10 @@ def main(argv: list[str] | None = None) -> int:
         os.environ |= {"TF_PLUGIN_CACHE_DIR": str(cache), "TF_PLUGIN_CACHE_MAY_BREAK_DEPENDENCY_LOCK_FILE": "1"}
         terraform("init", "-input=false", "-no-color", env=dict(os.environ), quiet=True)                     # this one talks to the real internet
         env = pretend_aws()
+        if want.first:
+            print(f'Terraform is ready ("terraform init" is done), and the pretend AWS is empty. Try:\n  terraform plan\n  terraform apply\nYou are in a copy ({place}). "exit" throws everything away.\n')
+            subprocess.run([os.environ.get("SHELL", "bash")], cwd=place, env=env)
+            return 0
         start = time.monotonic()
         print(terraform("apply", "-auto-approve", "-input=false", "-no-color", env=env, quiet=True)[-1500 if want.eks else -1900:])
         print(f"(built in {time.monotonic() - start:.0f} s)\n")

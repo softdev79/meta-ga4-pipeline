@@ -57,7 +57,7 @@ default-src 'self'; object-src 'none'; frame-ancestors 'none'; ...
 
 It says: load scripts only from our own address. If somebody manages to smuggle a script into the name of a product, the browser does not run it. A second wall, in case the first one has a hole.
 
-One honest weakness remains: between CloudFront and our small server the data travels without encryption, because the server has no certificate of its own. For a lab this is fine. In Module 11 we close it.
+One honest weakness remains: between CloudFront and our small server the data travels without encryption, because the server has no certificate of its own. For a lab this is fine. In Module 13 you put it on the list of the security review, with the ways to close it.
 
 ## What does it cost?
 

@@ -40,5 +40,5 @@ except ssm.exceptions.ParameterNotFound:
     pass
 END
 )
-if [ -n "$current" ]; then /opt/meridian/release.sh "$current"; fi
+if [ -n "$current" ]; then /opt/meridian/release.sh "$current" || echo "Release $current does not start here. Bring out another one."; fi
 touch /var/log/meridian-ready

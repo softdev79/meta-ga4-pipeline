@@ -23,6 +23,10 @@ jobs:
       - run: |
           cd "$(dirname "$(git ls-files '*03-platform-backend/project/pytest.ini')")"
           python3 -m venv /tmp/venv && /tmp/venv/bin/pip install -q -r requirements.txt && /tmp/venv/bin/pytest -q
+      - name: The exam of the copilot                       # wrong answers stop a release just like a red test (Module 5, lab 5.3)
+        run: |
+          cd "$(dirname "$(git ls-files '*05-production-rag/project/requirements.txt')")"
+          /tmp/venv/bin/pip install -q -r requirements.txt && /tmp/venv/bin/python -m copilot eval
   release:
     needs: test
     environment: live                                       # the run waits here until somebody says yes. AWS checks this word too
