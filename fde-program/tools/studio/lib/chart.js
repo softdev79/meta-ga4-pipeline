@@ -35,7 +35,10 @@ function picture(chart) {
       const pts = values.map((v, k) => (v === null ? null : [X(xs[k]), Y(v)])).filter(Boolean), last = pts.at(-1), end = values.filter((v) => v !== null).at(-1);
       svg += `<polyline points="${pts.map((p) => p.map((v) => v.toFixed(1)).join(",")).join(" ")}" fill="none" stroke="#${COLOURS[i]}" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${last[0]}" cy="${last[1]}" r="9" fill="#${COLOURS[i]}" stroke="#fff" stroke-width="4"/>`;
       const peak = Math.max(...values.filter((v) => v !== null)), k = values.indexOf(peak);
-      ends.push(chart.at === "max" ? { name, end: peak, x: X(xs[k]) + 22, y: Y(peak) - 6 } : { name, end, x: last[0] + 18, y: last[1] });
+      if (Array.isArray(chart.at)) {   // one place per line, null = only in the legend
+        const a = chart.at[i];
+        if (a !== null) { ends.push({ name, end: values[a], x: X(xs[a]) + 22, y: Y(values[a]) - (values[a] < limit * 0.1 ? 40 : 6) }); svg += `<circle cx="${X(xs[a])}" cy="${Y(values[a])}" r="9" fill="#${COLOURS[i]}" stroke="#fff" stroke-width="4"/>`; }
+      } else ends.push(chart.at === "max" ? { name, end: peak, x: X(xs[k]) + 22, y: Y(peak) - 6 } : { name, end, x: last[0] + 18, y: last[1] });
       if (chart.at === "max") svg += `<circle cx="${X(xs[k])}" cy="${Y(peak)}" r="9" fill="#${COLOURS[i]}" stroke="#fff" stroke-width="4"/>`;
     });
     ends.sort((a, b) => a.y - b.y).forEach((e, i) => { if (i && e.y - ends[i - 1].y < 56) e.y = ends[i - 1].y + 56; svg += `<text x="${e.x}" y="${e.y + 1}" class="strong halo">${escape(e.name)}</text><text x="${e.x}" y="${e.y + 27}" class="halo">${escape(show(e.end, chart.unit))}</text>`; });
