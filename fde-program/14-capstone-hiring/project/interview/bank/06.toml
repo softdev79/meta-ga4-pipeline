@@ -1,0 +1,50 @@
+topic = "Agents and connections to other systems"
+
+[[q]]
+level = 2
+ask = "What is an AI agent, and when would you not build one?"
+must = [["a model that chooses the next step in a loop", 'loop|next step|choose|decide'], ["uses tools", 'tool|function|call'], ["fixed steps need a normal program", 'fixed|same steps|always the same|normal (program|code)|workflow|rules'], ["agents cost more and fail in new ways", 'cost|cheaper|slow|quicker|error|wrong|test|expensive']]
+model = "An agent is a loop: a language model looks at the goal, chooses a tool, gets the result and decides on the next step, until it is finished. It is useful when the path depends on what you find, for example a customer question that needs the order, then the parcel, then the policy. If the steps are always the same, I write a normal program: it is cheaper, quicker, and it does the same thing tomorrow. I begin with the simple version and only give freedom where it is needed."
+back = "How many tools are too many?"
+
+[[q]]
+level = 2
+ask = "How do you prevent an agent from paying a wrong refund?"
+must = [["the amount is calculated by code", 'code|calculate|rule'], ["a person approves", 'person|human|approv|manager'], ["there are limits", 'limit|maximum|once|more than|cap'], ["everything is written down", 'log|audit|record|who']]
+model = "The model never decides about money. It may only ask: \"please prepare a refund for order 126, reason late\". Code calculates the amount from the policy, checks the limits and that there is only one refund per order. Then it waits, and a person sees the order, the reason and the rule, and approves. Only after that our own service pays, with an idempotency key, so also only once. And every step is in the audit log with a name. So even a completely tricked model can only produce a wrong question to a person."
+back = "People click \"approve\" without reading. What now?"
+
+[[q]]
+level = 1
+ask = "What is the Model Context Protocol, MCP?"
+must = [["a common way to offer tools to AI programs", 'standard|protocol|common|same way'], ["server and client", 'server|client'], ["write once, use from several programs", 'once|several|many|any|different|reuse'], ["it does not replace rights", 'right|permission|login|auth|trust|secur']]
+model = "MCP is a common way to offer tools and data to AI programs. I write one server with my tools, for example \"get order\" and \"track parcel\", and every client that speaks MCP can use them, my own agent, an editor or a desktop assistant. Without it I write the same connection again for each program. It is only the plug, not the lock: who may call what is still my job, so our server checks the login of the person on every call. And I install a foreign server as carefully as any foreign program."
+back = "When is a normal function enough?"
+
+[[q]]
+level = 2
+ask = "The shipping partner's interface is sometimes slow and sometimes down. How does your agent deal with it?"
+must = [["does not wait forever", 'timeout|seconds|wait'], ["repeats only what may be repeated", 'retry|repeat|again|read'], ["stops asking for a while", 'circuit|breaker|stop asking|pause|open'], ["tells the user honestly", 'tell|say|honest|cannot|user|answer']]
+model = "Every call has a timeout of a few seconds. Reading may be tried again, twice, with a pause. Something that creates a thing, like a return label, only with a key so that it cannot happen twice. After several failures in a row a circuit breaker opens: for thirty seconds we do not ask at all, so we do not make it worse and the user does not wait. And the tool gives the model a clear sentence: \"the shipping partner does not answer, tell the user to try again later\". Otherwise it invents a delivery date."
+back = "How do you test that?"
+
+[[q]]
+level = 3
+ask = "An approval comes two days later, and the server was restarted in the meantime. How does your agent go on?"
+must = [["the state is stored outside of the program", 'store|saved|database|checkpoint|dynamodb'], ["continues at the point where it waited", 'resume|continue|go on|same point|where it'], ["checks again if everything is still true", 'again|still|changed|check'], ["does nothing twice", 'twice|once|idempoten|not pay again|second time']]
+model = "The conversation is stored in a database after every step, with LangGraph that is a checkpointer, so no program has to stay alive and wait. When the approval comes, any copy of the service loads the state and goes on at the point where it waited. Then it checks again: is the order still in the same state, has somebody else already paid? Two days are long. And the payment has a key made from the request number, so that a crash after paying does not pay again."
+back = "What must not be stored in such a checkpoint?"
+
+[[q]]
+level = 2
+ask = "How do you test an agent when its answers are different every time?"
+must = [["looks at what it did, not at the words", 'did|tools?|state|result|not .*word'], ["cases with a known end", 'case|scenario|example|expected'], ["dangerous things are counted separately, and must be zero", 'zero|unsafe|never|danger|forbidden'], ["partners are simulated", 'simulat|mock|sandbox|fake|test (system|partner)']]
+model = "I do not compare sentences, I compare what happened. For each case I know the start and the right end: which tools were called, is there a refund request, over how much? I run them against simulated partners, which can also be slow or broken. Then I count two things: how many cases ended right, which may be 96 percent, and how many were unsafe, for example money without approval, and that must be zero. And I run the cases several times, because once can be luck."
+back = "Can another model be the judge?"
+
+[[q]]
+level = 2
+ask = "What makes a good tool for an agent?"
+must = [["a description that says when to use it", 'when|description|describe|name'], ["does one clear thing with few parameters", 'one|few|small|simple|parameter'], ["errors that say what to do next", 'error|message|next|instead'], ["returns little and only what is needed", 'little|short|only|needed|tokens?|summary']]
+model = "The description is a prompt: it says what the tool does, when to use it and when not. One tool does one thing that a person would recognise, \"get order\", not \"call API with URL\". It has few parameters, with types and examples. It returns only what is needed, because everything it returns costs tokens and attention. And its errors tell the model what to do: \"order numbers have six digits, please ask the user\" instead of \"400 Bad Request\". When the agent picks the wrong tool, I repair the description first and not the model."
+back = "How would you find out which tool is badly described?"

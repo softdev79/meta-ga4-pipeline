@@ -1,0 +1,71 @@
+topic = "You, your projects and difficult situations"
+
+[[q]]
+level = 1
+ask = "Tell me about yourself."
+must = [["what you can do", 'i (build|am|work|make|write)|engineer|developer'], ["one project with a result", 'project|built|result|percent|client|from \d|\d'], ["why this job", 'here|you|this (job|role|team)|because|want|look']]
+model = "I am an engineer who likes to sit next to the people who will use what I build. In the last year I built a complete order platform for a retail case, from the old SQL Server to an AI copilot and the deployment on AWS. The part I am most proud of: the answer time in support fell in our test from fifteen minutes to under three, because I first watched how they work. I look for a job where I am responsible until it runs at the customer, and that is why I am talking to you."
+back = "Which part of it was not your own work?"
+
+[[q]]
+level = 2
+ask = "Tell me about something that went wrong, and that was your fault."
+must = [["a real situation", 'when|once|last|in my|project'], ["your own part in it", 'i (had|did|was|forgot|thought|wrote|assumed|made)|my (own )?(mistake|fault)'], ["what you did about it", 'then|so i|told|repaired|fixed'], ["what is different since then", 'since|now|today|next time|learn']]
+model = "In my project I wrote an audit script, and I had decided that one exit code was harmless. That was my mistake: this code stopped the script in the middle, and the report said \"no problems\" on a server that had ten. I found it when a colleague's machine had fewer lines in the report than mine. I told everybody who had used it to run it again, and repaired it. Since then every script of mine writes a last line, \"finished, 24 of 24 checks\", and I test my tools on something that I broke on purpose."
+back = "How did the others react?"
+
+[[q]]
+level = 3
+ask = "The client insists on a solution that you consider wrong. What do you do?"
+must = [["wants to understand the reason", 'why|understand|reason|ask'], ["shows it with numbers or a small test", 'number|data|test|try|show|measure'], ["offers another way to their goal", 'instead|offer|alternative|other way|option|goal'], ["it is their decision, written down", 'decide|decision|their|write']]
+model = "First I assume that they know something that I do not know, so I ask what they want to reach with it. Often I am the one who learns something. If I still see a risk, I say it once clearly, with a number: \"with this we lose about forty orders if the server fails\". And I offer a small test or another way to the same goal. Then it is their decision, and I write down what we talked about and do it well. The border is where it hurts people or is illegal, there I say no."
+back = "Have you ever been wrong in such a case?"
+
+[[q]]
+level = 2
+ask = "You get a new client on Monday and present on Friday. How do you plan the week?"
+must = [["the first day belongs to talking", 'monday|first day|talk|interview|listen|ask'], ["the smallest thing that helps", 'small|one (thing|problem)|least|smallest'], ["shows something early", 'early|wednesday|show|tuesday|half'], ["time for the presentation and for surprises", 'practi|rehears|thursday|buffer|surprise|present']]
+model = "Monday belongs to people and data: who has the problem, how often, can I see it? In the evening I write half a page and let the client confirm it. On Tuesday I choose the smallest thing that really helps and build it from end to end, ugly but complete. On Wednesday somebody from the client tries it, because what they say changes everything. Thursday is for errors, security and a deployment that runs, and in the afternoon nothing new comes in any more. On Friday I practise the presentation twice, and I have a recording in case the network fails."
+back = "On Wednesday they want something completely different. What now?"
+
+[[q]]
+level = 2
+ask = "How do you explain a technical problem to somebody who does not know the technology?"
+must = [["the effect first", 'effect|means|first|customer|happens'], ["their words", 'words|language|without|picture|compar|simple'], ["options with a recommendation", 'option|recommend|choice|two ways|suggest'], ["checks if it was understood", 'ask|understood|repeat|own words']]
+model = "I begin with the effect and not with the cause: \"since two o'clock customers cannot pay by card, cash works\". Then what we do and when I will know more. The technical reason comes last, in one sentence, with a comparison if it helps: a queue is a queue, everybody knows that. If something has to be decided, I give two options with time and money, and I say which one I would take. Then I ask what they will tell their boss, and when I hear that, I know if I was clear."
+back = "Explain eventual consistency to me like that."
+
+[[q]]
+level = 2
+ask = "In the middle of the project the requirements change. How do you react?"
+must = [["asks what has happened", 'why|what (has )?(happened|changed)|reason|ask'], ["shows what it costs", 'cost|time|later|days|price|effect'], ["something else has to go", 'instead|leave out|drop|less|falls? out|swap|remove'], ["written and agreed", 'write|agree|confirm|decision|note']]
+model = "I do not say \"no\" and I do not say \"no problem\". I ask what has happened, because the reason is usually real, a new law or a competitor. Then I show what it means: \"possible, but then the report comes a week later. Which of the two is more important to you?\" So something falls out when something comes in, and the client chooses. We write it down in two sentences and both confirm it. If it happens every week, it is not a change any more. Then I talk about whether we understood the real problem."
+back = "What if the client says: both, and by Friday?"
+
+[[q]]
+level = 3
+ask = "You learned something at the client that your own product team should know. How do you tell them?"
+must = [["the problem, not the wish", 'problem|why|not .*(wish|feature)'], ["with evidence", 'number|evidence|example|how (many|often)|record|quote|seen'], ["is it only this client?", 'other (client|customer)|only this|several|pattern|more than one'], ["what I did instead for now", 'workaround|for now|meanwhile|already|built|solved']]
+model = "Not as a wish list. I write one page: what the people at the client try to do, what happens today, how often, and what it costs, with a real example. Then whether I have seen the same at other customers, because one client is a story and three are a pattern. I add what I built as a workaround and what I dislike about it. So the team can decide: into the product, or better not. And I ask what became of it, and tell the client, because people who gave feedback and never heard anything stop giving it."
+back = "They say no. What do you tell the client?"
+
+[[q]]
+level = 1
+ask = "In front of the client's managers somebody asks you something that you do not know. What do you say?"
+must = [["admits it", "do not know|don't know|not sure|cannot say"], ["says when the answer comes", 'tomorrow|until|by |today|when|hour'], ["keeps that promise", 'write|send|note|keep|then|mail'], ["does not guess", 'guess|invent|promise|instead|not .*(say|make)']]
+model = "I say: \"I do not know that. I will find out and write to you by tomorrow noon.\" Then I write it down so that everybody sees it, and I do it, also if the answer is only \"it takes longer\". I do not guess, because a guess in front of managers becomes a promise. If I know a part, I say which part is sure and which is not. In my experience people trust me more after that, because now they know what it means when I say \"yes\"."
+back = "And if it is something that you really should know?"
+
+[[q]]
+level = 1
+ask = "Why do you want to be a forward deployed engineer, and not a normal software engineer?"
+must = [["likes to be with the people who use it", 'people|customer|client|users?\b|sit\b|sat\b|next to'], ["likes to build", 'build|code|engineer|technical'], ["likes to be responsible for the result", 'result|responsib|whole|end|until|see'], ["knows the hard sides", 'travel|pressure|hard|change|uncertain|difficult|not always|also know']]
+model = "Because I want to see what happens after the release. I like building, but my best days in the last year were the ones when I sat next to somebody, understood why they typed the same thing twice, and two days later they did not have to any more. I like being responsible for the whole way, from the first question to the server at night. I also know the hard sides: unclear tasks, old systems, somebody who does not want me there. That does not frighten me, I find it more interesting than perfect tickets."
+back = "What would make you leave after a year?"
+
+[[q]]
+level = 3
+ask = "A person at the client is afraid that your software will take their job away. How do you deal with it?"
+must = [["listens first", 'listen|understand|hear|ask'], ["is honest", 'honest|not promise|do not know|truth|cannot promise'], ["the person takes part", 'help|together|show|part|expert|decide|knows'], ["talks with the person who is responsible", 'manager|sponsor|boss|responsible|decides|karthik']]
+model = "I listen, because the fear is usually not stupid. I do not say \"don't worry\", because I cannot promise that, somebody else decides about it. I say honestly what the software does and what it does not do. I also ask the sponsor to talk with the team themselves, before rumours do it. And I ask the person for help: they know the exceptions that are in no document, and I show them early what I have built from that. At the end it works because of them, and they can say that. If the aim really is to cut jobs, I want to know it at the beginning and not in the last week."
+back = "And if the sponsor asks you to keep quiet about it?"

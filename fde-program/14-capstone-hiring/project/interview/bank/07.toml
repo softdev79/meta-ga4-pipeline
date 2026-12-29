@@ -1,0 +1,57 @@
+topic = "System design"
+
+[[q]]
+level = 1
+ask = "A shop has 20,000 orders a day and expects fifty times more on one day. Estimate the load."
+must = [["from the day to the second", '86,?400|second|per second'], ["the peak is higher than the average", 'peak|burst|average|hour'], ["pages are many more than orders", 'page|read|visit|requests'], ["says the assumptions", 'assum|say|about|roughly|guess|if']]
+model = "20,000 orders a day divided by 86,400 seconds is about 0.23 per second. Fifty times that is about 12 orders per second on average, and in the best minutes perhaps three times as many, 35. That is not much for a database. The pages are the problem: we have about 40 requests per second today, so 2,000 on that day, and almost all of them are reading. So I design for reading with a cache, and I protect the few writes. I say my assumptions aloud, because the client can correct them."
+back = "Which number would you measure first?"
+
+[[q]]
+level = 2
+ask = "You put a cache in front of the database. What can go wrong?"
+must = [["old data", 'old|stale|outdated|invalidat'], ["all entries end at the same time", 'same time|stampede|at once|thundering|expire'], ["the system cannot live without the cache any more", 'without|cold|empty|restart|down'], ["what may never be cached", 'not cache|never|price|stock|personal|other person|checkout']]
+model = "People see old data, so I decide for each thing how old it may be: a description ten minutes, the stock at checkout never. When a popular entry ends, hundreds of requests ask the database at once, so only one may calculate, the others get the old value, and lifetimes get a bit of chance. And the worst: after a year the database cannot carry the load without the cache, and an empty cache after a restart is an outage. So I warm it up, and I test the start with an empty one."
+back = "How do you notice that somebody sees another person's page?"
+
+[[q]]
+level = 2
+ask = "When do you use a queue, and what does it cost you?"
+must = [["takes a peak and works it off later", 'peak|later|buffer|burst|smooth|more work|own speed'], ["the answer comes before the work is done", 'accepted|answer|202|not (yet|finished)|waiting|confirm'], ["messages can come twice or in another order", 'twice|order|duplicate|idempoten'], ["watches the age of the oldest message", 'age|oldest|length|alarm|how long|grow']]
+model = "When more work comes in than I can do at the moment, and the customer does not need the result at once. The order is accepted in a few milliseconds, and the workers do the rest at their own speed. The price: \"accepted\" is not \"done\", so the page has to show that. Messages can come twice, so every worker checks if it has done this already. And a queue hides problems: everything looks healthy while it grows. So I watch the age of the oldest message, and I have a dead letter queue for messages that never work."
+back = "What do you do if the queue grows quicker than you can work?"
+
+[[q]]
+level = 3
+ask = "When do you split a database into several, and by which key?"
+must = [["only when the easier steps are done", 'first|last|before|index|cache|replica|bigger'], ["the key spreads the work evenly", 'even|hot|busy|spread|uneven'], ["most questions need only one part", 'one (part|shard|database)|together|same customer|most quer'], ["buckets, so that it can grow", 'bucket|move|grow|add|consistent']]
+model = "As the last step, after indexes, a cache, a read replica and a bigger server, because everything gets harder afterwards. The key must spread the work evenly and keep together what is asked together. By day would be a disaster, because everybody writes today. By customer is good for a shop: one customer's orders are in one place. The price is that a question over all customers has to ask everybody. I do not map customers to databases directly but to 64 buckets, so that I can move some of them later, while the shop is open."
+back = "How do you move a bucket without losing an order?"
+
+[[q]]
+level = 2
+ask = "How would you limit how many requests one client may send?"
+must = [["per client, not in total", 'per|each|key|client|customer|address'], ["a bucket that refills", 'token|bucket|refill|sliding|window'], ["fixed windows allow double at the border", 'border|double|edge|twice|window'], ["429 with the time to come back", '429|retry-after|when']]
+model = "For each client a token bucket: it holds for example a hundred tokens, ten come back per second, each request takes one. So a short burst is fine, but not a permanent one. A fixed window of one minute is simpler, but a clever client sends everything at the end of one minute and at the beginning of the next, and gets double. The counter lives in a shared store like Redis, because we have several servers. Who is over the limit gets a 429 with Retry-After. And the checkout has its own, more generous limit."
+back = "What if the shared store is down?"
+
+[[q]]
+level = 2
+ask = "What does consistent hashing solve?"
+must = [["with a simple remainder almost everything moves", 'modulo|remainder|%|almost (all|everything)|most keys'], ["on a ring only a few keys move", 'ring|few|small part|only'], ["several places for each server", 'virtual|several|many (places|points)|hundred places|uneven']]
+model = "If I choose the cache server with hash modulo number of servers, and one server is added, almost all keys land on another server: with 4 to 5 servers 80 percent. The cache is suddenly empty and the database is hit by everything. With consistent hashing servers and keys are on a ring, each key belongs to the next server, and a new server takes only its own share, about 20 percent. Each server gets a hundred places on the ring, because with one place each the shares are very uneven."
+back = "Where is this used in products that you know?"
+
+[[q]]
+level = 3
+ask = "A service had a problem for ten seconds, but the outage lasts an hour. How is that possible?"
+must = [["everybody repeats", 'retry|retries|repeat|again'], ["the repeated requests keep it down", 'load|more|multiply|keeps?|overload'], ["wait longer, with chance, and only a few times", 'backoff|jitter|random|budget|limit'], ["the server throws away work that nobody needs", 'shed|refuse|reject|short queue|drop|circuit|throw']]
+model = "The clients repeat. When a thousand requests fail and each is tried three times, the service gets three times the load in the moment when it is weakest. The queues are full of requests whose senders gave up long ago, and it works only for them. So it stays down although the first cause has gone, that is called a metastable failure. Against it: retries with backoff and jitter, a budget of perhaps ten percent, a circuit breaker, and on the server a short queue that says no early. To get out of it you often have to take load away first."
+back = "Which side do you repair first, client or server?"
+
+[[q]]
+level = 1
+ask = "Why do people look at the p99 and not at the average?"
+must = [["the average hides the slow ones", 'hide|hiding|does not show|sounds fine|misleading|mean .*(few|slow)'], ["what p99 means", '99 (of|percent|out)|1 (percent|in|of)|one (percent|in|of)|slowest|hundred'], ["a page needs many requests", 'many|page|several|each|every']]
+model = "The average hides the slow ones: 99 requests with 50 milliseconds and one with 10 seconds have an average of 150 milliseconds, and that sounds fine. The p99 says: 99 of 100 were quicker than this, one was slower. And that is not a rare case. A page that needs 50 requests meets at least one of the slowest percent in 4 of 10 visits. Often these are the best customers, because they have the most orders. I look at p50, p95 and p99 together, and never calculate an average of percentiles."
+back = "How many requests do you need for a meaningful p99?"

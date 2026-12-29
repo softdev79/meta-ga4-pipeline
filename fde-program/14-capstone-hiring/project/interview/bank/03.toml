@@ -1,0 +1,57 @@
+topic = "Backend, payments and real-time"
+
+[[q]]
+level = 2
+ask = "A customer taps \"Pay\" twice because the network is slow. How do you make sure that there is only one order?"
+must = [["a key that comes with the request", 'idempotency|key|unique|request (number|id)'], ["the database forbids the second one", 'unique|constraint|database|stored|store|saved'], ["the second call gets the first answer", 'same (answer|response|result|order)|first (answer|response)']]
+model = "The app makes one idempotency key for the tap and sends it with every try. The server stores the key together with the order, in the same transaction, and the database has a unique constraint on it. When the second request comes, it finds the key and gets the same answer as the first one, not an error. The constraint matters: with only \"look first, then insert\", two requests in the same millisecond both find nothing."
+back = "What if the same key comes with a different basket?"
+
+[[q]]
+level = 2
+ask = "Two people want to buy the last item at the same moment. What do you do in the database?"
+must = [["one single step that checks and changes", 'update .*where|one (statement|step|update)|atomic|condition|at the same time'], ["looks how many rows were changed", 'row|affected|count|changed|zero|0'], ["knows why read first and write later fails", 'read|between|both|race|select']]
+model = "Reading the stock and writing it afterwards is the mistake: both read 1, both write 0, and we sold it twice. So it is one statement: UPDATE stock SET free = free - 1 WHERE sku = ... AND free >= 1. The database lets one after the other change the row. Then I look at the number of changed rows: 1 means sold, 0 means sorry. In my project I let two hundred clients fight for ten items, and exactly ten of them won."
+back = "And with several articles in one order?"
+
+[[q]]
+level = 3
+ask = "You save an order and then send an event. The program crashes in between. How do you solve that?"
+must = [["the event is saved in the same transaction", 'outbox|same transaction|together'], ["something else sends it later", 'relay|later|worker|poll|send'], ["it can arrive twice", 'twice|at least once|duplicate|idempotent|again']]
+model = "With a transactional outbox. The order and the event are written into two tables in the same transaction, so there are both or none. A small relay reads the outbox, sends the events to the queue and marks them as sent. If it crashes after sending and before marking, the event goes out again. So it is \"at least once\", and every receiver has to remember which event numbers it has already seen."
+back = "Why not simply send the event before the commit?"
+
+[[q]]
+level = 2
+ask = "A payment provider calls your address when money has arrived. How do you make this safe?"
+must = [["checks the signature", 'signature|hmac|sign'], ["compares over the original bytes", 'raw|bytes|original|body|before parsing|constant'], ["refuses old messages", 'time|old|replay|minutes'], ["works when it comes twice", 'twice|again|idempotent|duplicate|already']]
+model = "Anybody can call this address, so I trust only the signature: an HMAC over the raw body and the time, with a secret that only the provider and I know. I compare in constant time, and over the original bytes, because after parsing the JSON looks different. Messages older than five minutes are refused, so that nobody can send an old one again. Providers send twice, so the same payment number is only booked once. And I answer quickly and do the slow work later."
+back = "What do you do when the webhook never comes?"
+
+[[q]]
+level = 1
+ask = "When do you answer with 401, 403, 404, 409 and 429?"
+must = [["401: I do not know who you are", '401.{0,60}(who|log ?in|known|authenticat)'], ["403: I know you, but you may not", '403.{0,80}(allow|may not|right|permission|forbid)'], ["409: it does not fit the present state", '409.{0,100}(conflict|already|state|version|somebody)'], ["429: too often", '429.{0,60}(many|often|limit|later)']]
+model = "401 means: I do not know who you are, please log in. 403: I know you, but you are not allowed to do this. 404: it does not exist, or I do not want to tell you that it exists. 409 is a conflict with the present state, for example when somebody else has already packed the order. 429 is too many requests, with a Retry-After header that says when to come back. The code is for programs, so I add a short text for people."
+back = "What is the difference between 400 and 422?"
+
+[[q]]
+level = 2
+ask = "The live connection of a dashboard is gone for thirty seconds. How does it learn what it has missed?"
+must = [["every event has a number", 'number|id|last'], ["the page tells the last one it has seen", 'last|since|after'], ["the server sends the rest or says \"load again\"", 'replay|rest|missed|reload|load|again'], ["not all come back at once", 'jitter|random|backoff|at once|same second']]
+model = "Every event has a growing number, and the page remembers the last one. After reconnecting it says \"I have everything up to 4711\", and the server sends what came after that. If it has been away for too long, the server says \"please load everything again\". The page waits a random time before it reconnects, and longer after each failure, because otherwise all dashboards come back in the same second after a restart. And while it is offline it must say so. Old numbers without a warning are worse than none."
+back = "Where do you put the login token of a WebSocket?"
+
+[[q]]
+level = 2
+ask = "Somebody writes: \"The API is slow.\" Where do you look first?"
+must = [["at numbers for each route", 'route|endpoint|p9\d|percentile|which'], ["what has changed", 'change|release|since when|deploy|before'], ["the database", 'database|quer|index|lock|connection'], ["follows one request", 'trace|request id|one request|log|correlation']]
+model = "I ask since when and for whom, and I look at the p95 for each route: is it everything or only one? Then: what changed at that time, a release, more visitors, a nightly job? In most cases it is the database: a query without an index, a lock, or too few connections. With the request id I follow one slow request through the logs and see where the time went. If a release was the reason, I first go back, and look for the cause afterwards."
+back = "The average is fine, but one customer complains every day. Why?"
+
+[[q]]
+level = 1
+ask = "Why do you store money as whole numbers of paise and not as a decimal like 19.99?"
+must = [["floats cannot hold 0.1 exactly", 'float|0\.1|exact|round|binary'], ["small errors add up", 'add|sum|difference|error|wrong'], ["whole numbers or a decimal type", 'integer|whole|decimal|paise|cent']]
+model = "A float cannot hold 0.1 exactly, so 0.1 + 0.2 is 0.30000000000000004. In one order nobody sees that, but the sum of a million orders does not match any more, and finance looks for one rupee for two days. With an integer in paise every addition is exact. A DECIMAL type in the database is fine as well. The currency belongs next to the number, and rounding happens in one place only, with a rule that finance has agreed to."
+back = "How do you split 100 rupees between three people?"

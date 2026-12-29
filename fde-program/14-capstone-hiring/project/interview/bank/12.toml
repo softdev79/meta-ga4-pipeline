@@ -1,0 +1,57 @@
+topic = "Reliability and disaster recovery"
+
+[[q]]
+level = 1
+ask = "What do RTO and RPO mean? Explain it to a managing director."
+must = [["how long until it works again", 'how long|until|back|works? again|time'], ["how much data may be lost", 'lose|lost|data|minutes of'], ["an example", 'example|order|hour|minute'], ["less costs more", 'cost|money|expensive|price|decide']]
+model = "Two questions. RTO: how long may the shop be closed until it works again? RPO: how many minutes of orders may we lose? With one backup every night the answer to the second is: up to a whole day of orders. With a second database that writes along it is almost none. Both can be made smaller, and every step costs money. So I ask: what does one hour without orders cost you? Then we do not buy the best, but what fits. For Meridian the second database pays for itself after less than a minute of outage per month."
+back = "What if they say: zero and zero?"
+
+[[q]]
+level = 2
+ask = "We have a replica of the database. Do we still need backups?"
+must = [["a replica copies the mistake as well", 'mistake|delete|copies|copied|also|too|wrong'], ["a backup goes back in time", 'back in time|before|yesterday|point|earlier|older'], ["restore beside, not over", 'beside|new|next to|not over|separate'], ["tried out", 'test|tried|practice|restore']]
+model = "Yes. The replica helps when a server breaks. When somebody runs DELETE without WHERE, the replica has done the same half a second later. I tried it: 5,000 orders gone, and the copy knew none of them. A backup with point-in-time recovery goes back to one second before the accident. I restore it as a new database beside the old one, never over it, because since the accident new orders have come in, and they have to be joined. And I practise it, because the first time takes three times longer."
+back = "How do you find the right second?"
+
+[[q]]
+level = 3
+ask = "What is split brain, and how do you prevent it?"
+must = [["both sides think that they are in charge", 'both|two'], ["because the line between them is cut", 'network|connection|line|see each other|cut'], ["the data differs afterwards", 'differ|lost|conflict|join|diverge|two (sets|versions)'], ["a majority or switching the other off", 'majority|quorum|fence|switch.* off|third|vote']]
+model = "The line between two databases is cut, the second one thinks the first is dead and takes over. Now both accept orders, and nobody can simply join them later. In my lab after 20 seconds one side had 43 orders that the other did not know, and the other 1,115. To prevent it a third voice decides, so only the side with the majority goes on. Or the new one makes sure that the old one is switched off, that is called fencing. And before you repair the old one, you save its orders, because the usual tools throw them away."
+back = "What does the cut-off side do with its customers?"
+
+[[q]]
+level = 2
+ask = "The shop is down and everybody writes to you. What do you do in the first fifteen minutes?"
+must = [["one person leads", 'one person|lead|role|who does|commander'], ["first stop the damage", 'roll ?back|go back|undo|switch|stop|damage|changed? last|last release'], ["tells people what is known, and when the next news comes", 'tell|inform|message|update|status|news|writes to the'], ["writes down times", 'writes? down|note|timeline|log']]
+model = "First: who leads? If nobody does, I say it aloud: I lead, Asha looks at the database, Ravi writes to the client. Then we look for what changed last. If it was a release, we go back, without knowing the reason yet, because the customer needs the shop and not my curiosity. The client gets one message at once: what does not work, what we do, next news in fifteen minutes. And we keep that, also when there is nothing new. One person writes down times and steps. The cause gets its own meeting tomorrow."
+back = "The managing director wants to know every two minutes who is to blame. What do you say?"
+
+[[q]]
+level = 2
+ask = "What is an error budget?"
+must = [["a goal below 100 percent", 'slo|99|goal|target|100'], ["the rest may be used", 'rest|allowed|may|budget|0\.1'], ["used up means: stability first", 'stop|slow|no (new )?release|stability|first'], ["joins two teams that want different things", 'team|new|feature|speed|decide|argu|both|discussion']]
+model = "We agree on a goal that is good enough, for example 99.9 percent of the requests are answered well. The rest, 0.1 percent, is our budget: at Meridian that is about 103,000 failed requests a month, or 43 minutes of everything down. As long as there is something left, we release new things. When it is used up, we work on stability first. That ends the eternal argument between \"quicker\" and \"safer\", because both look at the same number. And 100 percent would mean: never change anything."
+back = "Who decides about the goal?"
+
+[[q]]
+level = 3
+ask = "A client wants to run in two regions at the same time. What do you ask, and what do you warn about?"
+must = [["asks what it is for", 'why|what for|which problem|reason|speed|law|outage'], ["two zones come first", 'zone|first|building'], ["writes on both sides are the hard part", 'write|both|conflict|same (order|item|record)|last'], ["costs and exercises", 'cost|double|money|practi|exercise|test|drill']]
+model = "First: which problem does it solve? If it is about outages, two zones in one region already cover most of them, for much less money. If it is about far-away customers, a CDN is often enough. If it really has to be two regions, reading is easy and writing is hard: the last item can be sold on both sides, and \"the last one wins\" means that somebody loses an order. So every record gets a home region. It costs about double, and it only works if we practise moving every quarter. An unused second region is a belief, not a plan."
+back = "How do visitors get to the other region?"
+
+[[q]]
+level = 2
+ask = "Give me an example of graceful degradation."
+must = [["something less important is missing", 'without|missing|less important|off|hide|recommend|copilot'], ["the most important thing still works", 'order|pay|checkout|most important|still|core'], ["decided together before the bad day", 'before|decide|agree|client|list'], ["works by itself or with one switch", 'switch|automatic|flag|by itself|timeout']]
+model = "When the AI copilot is down, support can still see and change every order, only the answer box says \"not available at the moment\". When the stock service is slow, the shop shows \"available\" from the last known value and checks it again when paying. The order itself must always work. The list of what we give up first is made with the client, before the bad day: first recommendations, then search filters, then order history, never the checkout. Each has a switch or a timeout, and in the game day we really pull them."
+back = "Who may press the switch?"
+
+[[q]]
+level = 1
+ask = "What makes a good review after an outage?"
+must = [["no hunt for a guilty person", 'blame|guilty|who|person|fault'], ["a timeline with facts", 'timeline|times|facts|when|what happened'], ["asks why it was possible", 'why|possible|cause|system'], ["few actions with a name and a date", 'action|name|date|owner|until']]
+model = "It is about what made the mistake possible, not about who made it. If people are punished, next time they tell me nothing. We write down the timeline with facts: 14:02 release, 14:09 first alarm, 14:31 undone. Then we ask: why did nobody see it for seven minutes, why was it possible to release that, what helped us? At the end there are two or three actions, each with a name and a date, not twenty. After a month somebody looks if they were done. The client gets a short version in plain words."
+back = "One person really was careless. What then?"

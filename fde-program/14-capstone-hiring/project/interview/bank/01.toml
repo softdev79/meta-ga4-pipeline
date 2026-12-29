@@ -1,0 +1,57 @@
+topic = "The role, the first week, SQL and old databases"
+
+[[q]]
+level = 1
+ask = "What does a forward deployed engineer do? How is it different from a software engineer, and from a consultant?"
+must = [["works with one customer, on their problem", 'customer|client'], ["builds and runs real software", 'build|code|software|production|run'], ["brings back what was learned to the product team", 'product|feedback|team at home|back to']]
+model = "A forward deployed engineer goes to one customer, finds out what the real problem is, and builds the software that solves it there. A software engineer usually builds one product for many customers and seldom meets them. A consultant recommends and leaves, I stay until it runs in production and people use it. And I bring back to the product team what I learned, so that the next customer does not need the same special solution."
+back = "Which of these parts do you like least?"
+
+[[q]]
+level = 2
+ask = "In the first meeting the client says: \"We need a dashboard.\" What do you do next?"
+must = [["asks what the problem is, not how it should look", 'why|problem|what happens|decision|what for'], ["watches the work of the people", 'watch|show me|sit\b|sat\b|see how|last time'], ["asks for a number", 'number|how many|how often|cost|measure'], ["writes it down and lets the client confirm it", 'write|page|confirm|agree|prd']]
+model = "I do not argue about the dashboard, I ask what happens today when the dashboard is missing. Who decides something wrong or too late, how often, and what does that cost? Then I sit next to the person who would use it and watch one morning. After that I write one page: the problem, a number, what is not included, how we see that it worked. When the client says \"yes, exactly\", I begin. At Meridian the wish was a dashboard, and the problem was orders that nobody saw before they were late."
+back = "And if they say: we have no time for questions?"
+
+[[q]]
+level = 2
+ask = "You need data from an old production database that nobody wants to touch. How do you do it without risk?"
+must = [["an own login that can only read, and only what is needed", 'read[- ]only|only read|own (login|user|account)|least privilege|views?'], ["small portions at a quiet time", 'small|batch|night|quiet|portion|limit'], ["no open door to the internet", 'firewall|tunnel|private|vpn|no (open )?port|outbound'], ["agreed with the person who looks after it", 'owner|agree|together|harish|dba|admin|talk']]
+model = "First I talk to the person who gets the call when it breaks, and we agree on the rules. I get my own login that can only read, and only through a few views, so no table with customer data is open for me. The job runs at night, in small portions, and remembers where it stopped. The database stays behind its firewall: our program connects from inside to the outside, so no port has to be opened. And everything can be switched off by disabling one login."
+back = "What if the owner says no?"
+
+[[q]]
+level = 1
+ask = "How do you find orders whose customer does not exist?"
+must = [["a left join from the orders to the customers", 'left (outer )?join|not exists|except'], ["keeps the rows where nothing was found", 'is null|not exists|no match'], ["knows what an inner join would hide", 'inner|disappear|hide|lost|silently|missing']]
+model = "With a left join: SELECT o.id FROM orders o LEFT JOIN customers c ON c.id = o.customer_id WHERE c.id IS NULL. The left join keeps every order, and where no customer was found the columns are NULL. NOT EXISTS does the same. With an inner join these orders would silently disappear from the report, and the total would be too small without any error."
+back = "Why is NOT IN dangerous here?"
+
+[[q]]
+level = 2
+ask = "The same customer is in the table three times. How do you find and clean that with SQL?"
+must = [["decides what \"the same\" means", 'same (phone|email|e-mail|name)|normali|compare|define|means'], ["finds them", 'group by|having|row_number|partition'], ["decides which one stays", 'keep|newest|oldest|first|stay'], ["moves the orders before anything is removed", 'orders|point|references?|foreign|move|link']]
+model = "First I agree with the client what \"the same\" means, for example the same phone number after removing spaces and the country code. GROUP BY phone HAVING COUNT(*) > 1 shows how many there are. ROW_NUMBER() OVER (PARTITION BY phone ORDER BY created_at) numbers them, and we keep number 1. Before I remove anything, the orders of the others have to point to the one that stays, in the same transaction. And I keep the list of what I joined, because one of them will turn out to be a father and his son."
+back = "How do you undo it?"
+
+[[q]]
+level = 2
+ask = "A query needs forty seconds. What do you do?"
+must = [["looks at the plan before changing anything", 'explain|plan'], ["checks what is read", 'scan|rows|read|columns'], ["an index that fits the condition", 'index'], ["measures again", 'measure|again|compare|before and after']]
+model = "I look at the plan with EXPLAIN ANALYZE, because my guess is usually wrong. If it reads two million rows to return twenty, an index is missing, or it cannot be used because the column is hidden inside a function. Then I look if the query asks for more than it needs, like SELECT * or a join that multiplies the rows. I change one thing, measure again, and write both numbers down. An index is not free: it makes every write a bit slower."
+back = "When does an index not help?"
+
+[[q]]
+level = 2
+ask = "What belongs in a statement of work, and why does it protect both sides?"
+must = [["what will be delivered", 'deliver|scope|result|build'], ["what is not included", 'not (included|part)|out of scope|exclude'], ["how you both see that it is finished", 'accept|done|finished|criteria'], ["what the client must do, and until when", 'client|access|provide|their part|until']]
+model = "It says what we deliver and by when, and just as clearly what is not included. It says how we both see that it is finished, with a test that anybody can repeat, not with \"works well\". And it names what we need from the client, for example access to the database until Wednesday, and what happens if that comes late. It protects the client from a bill without a result, and us from a project that never ends."
+back = "The client wants \"one small extra thing\". What do you do?"
+
+[[q]]
+level = 1
+ask = "What is an architecture decision record, and when do you write one?"
+must = [["one decision with its reason", 'decision|decide'], ["the options that were not taken", 'option|alternative|instead|other way|against'], ["the price of the decision", 'consequence|price|disadvantage|trade|cost|worse'], ["when it is worth it", 'hard to|expensive|later|undo|ask again|year']]
+model = "One page about one decision: what the situation was, which options we had, what we chose and why, and what gets worse because of it. I write one when a decision is hard to undo later or when I had to think about it for more than an hour, for example \"we copy the data at night instead of reading live\". It is for the person who asks in a year: why on earth did they do that? The old record stays, a new one replaces it."
+back = "Give me one from your project."

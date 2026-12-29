@@ -1,0 +1,50 @@
+topic = "The dashboard: React and TypeScript"
+
+[[q]]
+level = 2
+ask = "What is the difference between server state and client state in a React app?"
+must = [["server state is only a copy", 'copy|server|cache|belongs'], ["it gets old and has to be fetched again", 'old|stale|again|refresh|refetch'], ["client state is only about this screen", 'menu|filter|open|input|tab|screen|browser']]
+model = "Server state is a copy of something that belongs to the server, for example the list of orders. It gets old while I look at it, other people change it, so I need loading, errors, refetching and a cache. TanStack Query does that for me. Client state belongs only to this screen: is the menu open, what is in the input field. For that useState is enough. Most messy apps have copied server data into a global store and then forgotten to refresh it."
+back = "Where would you store the selected filter?"
+
+[[q]]
+level = 2
+ask = "Two people have the same order open and both press a button. What should happen?"
+must = [["the version is sent with the change", 'version|expected|etag'], ["the second one gets a conflict", '409|conflict|refuse|second'], ["the user sees what happened and the new state", 'show|tell|see|message|new state|reload']]
+model = "The page sends the version it has seen: \"move order 105 from version 3 to packed\". The first one wins and the order gets version 4. The second one gets a 409, and the page does not say \"error\", it says \"Arjun has just packed this order\" and shows the new state. Without the version the second person would silently overwrite the first one, and nobody would find out why a parcel was packed twice."
+back = "When would you use a lock instead?"
+
+[[q]]
+level = 2
+ask = "How do you keep a list up to date without asking the server every second?"
+must = [["the server tells the page", 'websocket|sse|server[- ]sent|push|tells'], ["the event changes or refreshes the local copy", 'cache|update|invalidate|refetch|local'], ["a plan for a broken connection", 'reconnect|fall ?back|poll|offline|lost|broken']]
+model = "The server pushes small events over a WebSocket, for example \"order 105 is packed\". The page puts the change into its cache, or marks the list as old so that it is loaded once more. For one direction Server-Sent Events are simpler. If the connection breaks, the page says so, reconnects with a growing pause, and asks what it missed. As a fallback it may poll every thirty seconds. And I collect events: ten changes in a second need only one new picture."
+back = "What happens with a thousand open dashboards?"
+
+[[q]]
+level = 3
+ask = "Where do you keep the login token in the browser?"
+must = [["local storage can be read by any script", 'local ?storage|session ?storage'], ["a cookie that scripts cannot read", 'http-?only|cookie'], ["what the cookie needs in return", 'csrf|samesite|same-site|same site'], ["short life", 'short|expire|hours|minutes|life']]
+model = "There is no perfect place. In localStorage every script on the page can read it, so one successful script injection steals the login. An HttpOnly cookie cannot be read by scripts, but the browser sends it by itself, so I need SameSite and protection against CSRF. For a company tool I prefer the cookie, Secure, HttpOnly, SameSite, and a short life. And whatever I choose, a strict Content Security Policy makes stealing much harder. The token never goes into the address, because addresses are written into logs."
+back = "How do you log somebody out immediately?"
+
+[[q]]
+level = 1
+ask = "What is useEffect for, and which mistakes happen with it?"
+must = [["connects React with something outside", 'outside|external|connect|subscribe|timer|document|websocket'], ["the list of dependencies", 'dependenc|array|list'], ["cleans up", 'clean|return|unsubscribe|close']]
+model = "useEffect connects a component with something outside of React: a WebSocket, a timer, the title of the page. It runs after the picture is drawn, again when one of the dependencies has changed, and it returns a function that cleans up. Typical mistakes: a missing dependency, so it works with old values, no cleanup, so three connections are open, and using it to calculate something that I could simply calculate while rendering. In my project a one-line effect returned a promise by accident, and the page crashed only in the newest Chrome."
+back = "Why does it run twice in development?"
+
+[[q]]
+level = 2
+ask = "People use your screen for eight hours in a loud warehouse. What do you do differently?"
+must = [["watches them before drawing", 'watch|visit|sit\b|see how|talk'], ["the most important thing first", 'first|most important|top|next'], ["colour is never the only sign", 'colou?r|icon|text|contrast|sign and a word'], ["big and quick to use", 'big|large|keyboard|glove|few clicks|one click|scanner|distance']]
+model = "First I go there and watch, because I would never guess that they wear gloves and stand two metres away. The screen answers one question at the top: what do I have to do next? Letters and buttons are large, one click for the frequent step, and the scanner works like a keyboard. A late order is red and also has a sign and a word, because one in twelve men sees red and green badly. When the connection is lost, the screen says it. And nothing moves by itself while somebody is about to press."
+back = "How do you find out if it is good?"
+
+[[q]]
+level = 1
+ask = "What does TypeScript protect you from, and what not?"
+must = [["mistakes that are found before the program runs", 'before|compile|build|editor|while (writing|i write|you write|typing)'], ["nothing is checked at run time", 'run ?time|running|gone|removed|not check'], ["data from outside has to be checked", 'check|validate|outside|server|api|schema']]
+model = "It finds mistakes while I write: a misspelt field, a value that can be undefined, a status that does not exist. When I add a new order status, it shows me every place that has to handle it. But at run time the types are gone. If the server sends something else than I declared, TypeScript does not notice. So I check data at the border, for example with a schema, and \"as Order\" is a promise from me, not a check."
+back = "What is the difference between unknown and any?"

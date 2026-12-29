@@ -1,0 +1,57 @@
+topic = "Containers and Kubernetes"
+
+[[q]]
+level = 1
+ask = "What is the difference between a container and a virtual machine?"
+must = [["a container shares the kernel of the host", 'kernel|share'], ["it is a process with borders", 'process|isolat|border|namespace'], ["small and quick", 'second|small|quick|light|fast'], ["the machine separates better", 'stronger|better|separat|own (kernel|system)|secur']]
+model = "A virtual machine brings its own operating system with its own kernel. A container is a normal process that sees only its own files, network and limits, and shares the kernel with the host. So it is small, starts in a fraction of a second, and I can have dozens on one server. The machine separates more strongly, so for foreign code I would take that. The real benefit in daily work is the image: what I tested is exactly what runs, down to the last library."
+back = "Can I run a Windows container on Linux?"
+
+[[q]]
+level = 2
+ask = "A pod is in CrashLoopBackOff. What do you do?"
+must = [["the log of the previous try", 'logs?|previous'], ["the events", 'describe|event'], ["the exit code", 'exit|137|code|oom'], ["the usual reasons", 'config|secret|memory|database|variable|probe|image|permission']]
+model = "It means: the container starts, stops, and Kubernetes waits longer each time. kubectl logs with --previous shows me what the last try said before it died. kubectl describe shows the exit code and the events. 137 with OOMKilled is too little memory, 1 is usually the program itself: a missing variable, a wrong secret, a database that does not answer. If the log is empty, the command or the rights are wrong. Then I ask what was changed last, and if it is a release, I go back first and search in peace."
+back = "And what does ImagePullBackOff mean?"
+
+[[q]]
+level = 2
+ask = "What is the difference between a liveness probe and a readiness probe?"
+must = [["readiness: no visitors for the moment", 'traffic|visitor|requests|send|take .*out'], ["liveness: start it again", 'restart|kill|start .*again'], ["liveness must not ask the database", 'database|dependenc|other (service|system)|all .*(restart|at once)']]
+model = "Readiness asks: can you take visitors now? If not, the pod gets no traffic, but it lives on. Liveness asks: are you stuck? If yes, it is restarted. The classic mistake is a liveness probe that asks the database. The database is away for a minute, and Kubernetes restarts all copies of my perfectly healthy backend, so a small problem becomes a big one. So liveness only checks the process itself, and readiness may check what it needs. For slow starters there is a startup probe as well."
+back = "Should readiness ask the database?"
+
+[[q]]
+level = 3
+ask = "How do you release a new version without a single failed request?"
+must = [["the new copy first, then the old one goes", 'rolling|new .*(first|before)|maxunavailable|surge|one after'], ["only when it is ready", 'ready|readiness'], ["the old one finishes its work and waits a moment", 'prestop|wait|finish|grace|drain|sleep|sigterm'], ["both versions work with the same database", 'database|both|old and new|compatible|schema']]
+model = "With at least two copies and a rolling update: first a new one starts, and only when its readiness probe is green, an old one goes. The part that people forget is the end. The old pod gets its stop signal while other servers still send requests to it for a second or two, so it waits five seconds first, then finishes what it has begun. I measured it: without probe and wait 72 failed of 2,084, with both none. And for some seconds old and new run together, so they both have to understand the same database."
+back = "How do you go back?"
+
+[[q]]
+level = 2
+ask = "How do you make a container image small and safe?"
+must = [["build tools stay behind", 'multi-?stage|build tools|two stages|slim|stage'], ["not as root", 'root|user'], ["fixed versions", 'pin|version|lock|digest|latest'], ["no secrets inside", 'secret|password|key|\.env|dockerignore'], ["scanned regularly", 'scan|trivy|update|cve']]
+model = "Two stages: the first has the compilers and builds, the second gets only the result, on a slim base. It runs as a normal user with a number, with a read-only file system, and without rights that it does not need. All versions are fixed, never \"latest\", so that the build of tomorrow gives the same. A .dockerignore that begins with a star keeps .env and .git outside, because a secret in a layer stays there, even if I delete it in the next line. And a scanner looks at it again every week, because holes are found in old images too."
+back = "Why does the order of the lines matter?"
+
+[[q]]
+level = 2
+ask = "What is GitOps?"
+must = [["Git says how it should be", 'git'], ["a program in the cluster compares and repairs", 'compare|pull|controller|flux|argo|repair|sync'], ["undo is a revert", 'revert|undo|back|history'], ["nobody needs the key to the cluster", 'key|access|by hand|nobody|right|who']]
+model = "Git holds the description of how the system should look, and a program in the cluster, for example Flux or Argo CD, compares it with reality every minute and makes them equal. A release is a commit, an undo is a git revert, and I can see who changed what and why. The build server does not need access to the cluster, because the cluster fetches by itself. And if somebody changes something by hand, it is repaired after a minute, which surprises people in the first week. Secrets do not belong in there, they need their own way."
+back = "How would you do an emergency change at night?"
+
+[[q]]
+level = 2
+ask = "What are requests and limits in Kubernetes?"
+must = [["requests: what is reserved, decides about the place", 'reserve|schedul|place|guarantee|node'], ["over the memory limit the container is killed", 'kill|oom|memory'], ["over the CPU limit it only gets slower", 'slow|throttl|cpu'], ["set them after measuring", 'measur|look|watch|usage|observ']]
+model = "The request is what is reserved: the scheduler only puts a pod where this much is free. The limit is the ceiling. Over the memory limit the container is killed, because memory cannot be shared a little. Over the CPU limit it only gets slower. I always set requests and a memory limit, and I am careful with CPU limits, because they slow a service down although the server has nothing to do. The values come from measuring for a week, not from a blog. Too high requests are the most frequent reason for half-empty, expensive clusters."
+back = "What happens if you set nothing?"
+
+[[q]]
+level = 2
+ask = "Autoscaling is switched on. Why is that not enough for a flash sale at ten o'clock?"
+must = [["it reacts, and that takes time", 'time|seconds|minutes|react|late'], ["the servers may be full", 'node|server|full|capacity'], ["prepare before ten o'clock", 'before|schedule|prepare|warm|in advance'], ["the database does not scale with it", 'database|connection|behind|bottleneck|queue|cache']]
+model = "The autoscaler sees the load only after it has come. In my test it needed 40 seconds from two to six copies, and if new servers are needed as well, minutes. At a flash sale the first ten seconds decide. So I start enough copies before ten o'clock, because the time is known, and I warm the caches. A cache and a queue take the first wave. And more copies of the backend mean more connections to the same database, so I would only move the problem. That is why we rehearse it before."
+back = "How do you find out how many copies are enough?"
