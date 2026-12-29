@@ -10,7 +10,7 @@ PAGES = [("GET", "/api/orders", 40, 120), ("GET", "/api/orders/{n}", 25, 45), ("
 
 
 def lines(seed: int = 9, size: int = 24_000) -> list[str]:
-    rng, day = random.Random(seed), datetime(2026, 11, 26, tzinfo=UTC)
+    rng, day = random.Random(seed), datetime(2027, 11, 26, tzinfo=UTC)
     visitors = [f"10.20.{rng.randint(1, 9)}.{rng.randint(2, 250)}" for _ in range(300)]
     out = []
 
