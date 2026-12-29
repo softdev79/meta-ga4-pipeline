@@ -2,10 +2,10 @@
 ARG PYTHON=python:3.13-slim
 FROM ${PYTHON} AS build
 COPY 10-docker-kubernetes/project/images/requirements/gateway.txt /tmp/
-RUN python -m venv /venv && /venv/bin/pip install --no-cache-dir --disable-pip-version-check -r /tmp/gateway.txt
+RUN python -m venv --without-pip /venv && pip --python /venv/bin/python install --no-cache-dir --disable-pip-version-check -r /tmp/gateway.txt
 
 FROM ${PYTHON}
-RUN useradd --uid 10001 --no-create-home meridian && install -d -o 10001 /data
+RUN python -m pip uninstall --quiet --yes --root-user-action=ignore pip && useradd --uid 10001 --no-create-home meridian && install -d -o 10001 /data
 COPY --from=build /venv /venv
 WORKDIR /app
 COPY 08-enterprise-ai-architecture/project/gateway gateway

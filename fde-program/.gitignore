@@ -30,3 +30,6 @@ exports/
 rescued-orders.csv
 *.tfvars
 backend.hcl
+
+# Module 13: the evidence of the incident drill is written new for everybody
+case/

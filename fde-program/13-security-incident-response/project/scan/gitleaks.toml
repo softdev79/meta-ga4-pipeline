@@ -1,0 +1,8 @@
+# The rules of gitleaks, plus the things that only look like secrets.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "The teaching material says itself when something is only pretend"
+regexTarget = "line"
+regexes = ['''(?i)pretend''', '''SECRET = "portal"''']

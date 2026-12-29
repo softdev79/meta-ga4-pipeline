@@ -10,6 +10,10 @@ COPY 04-ops-dashboard/project/ ./
 RUN npm run build
 
 FROM ${NGINX}
+# The base image is some days or weeks old. Take the repairs that came out since then (Module 13), then stop being root again.
+USER root
+RUN apk upgrade --no-cache
+USER 101
 COPY 10-docker-kubernetes/project/images/dashboard.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /src/dist /usr/share/nginx/html
 EXPOSE 8080

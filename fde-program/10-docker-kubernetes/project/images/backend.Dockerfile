@@ -4,10 +4,11 @@ ARG PYTHON=python:3.13-slim
 FROM ${PYTHON} AS build
 COPY 10-docker-kubernetes/project/images/requirements/backend.txt /tmp/
 # This layer changes only when the list of packages changes. So a change in our code builds in two seconds.
-RUN python -m venv /venv && /venv/bin/pip install --no-cache-dir --disable-pip-version-check -r /tmp/backend.txt
+RUN python -m venv --without-pip /venv && pip --python /venv/bin/python install --no-cache-dir --disable-pip-version-check -r /tmp/backend.txt
 
 FROM ${PYTHON}
-RUN useradd --uid 10001 --no-create-home meridian
+# The finished image never installs anything, so pip can go. The scanner of Module 13 found old packages with known holes inside pip.
+RUN python -m pip uninstall --quiet --yes --root-user-action=ignore pip && useradd --uid 10001 --no-create-home meridian
 COPY --from=build /venv /venv
 WORKDIR /app
 COPY 03-platform-backend/project/app app

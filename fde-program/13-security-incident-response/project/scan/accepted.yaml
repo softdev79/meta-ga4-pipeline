@@ -1,0 +1,37 @@
+# Risks that we know and accept, each one with a reason and an end. This is the honest alternative to switching a scanner off.
+# When the date is over, the scan becomes red again and somebody has to think about it once more.
+misconfigurations:
+  - id: AWS-0132
+    statement: "Buckets are encrypted with the key of Amazon S3. An own key costs 1 USD per month and helps only if other people need separate rights to the key."
+    expired_at: 2027-12-31
+  - id: AWS-0095
+    statement: "The topics carry alarm texts without customer data. With the standard key of SNS, CloudWatch alarms could not write into them any more."
+    expired_at: 2027-12-31
+  - id: AWS-0104
+    statement: "Our lab servers fetch packages from many addresses. A real client should allow only a list (AWS Network Firewall or a proxy)."
+    paths: ["01-fde-launchpad/project/secure-access/aws/private-db.yaml", "03-platform-backend/project/aws/backend.yaml", "10-docker-kubernetes/project/aws/k3s.yaml"]
+    expired_at: 2027-12-31
+  - id: AWS-0164
+    statement: "A public address without open ports instead of a NAT gateway for 32 USD per month. Nobody can connect from outside, the firewall has no rule for it."
+    paths: ["01-fde-launchpad/project/secure-access/aws/private-db.yaml", "03-platform-backend/project/aws/backend.yaml", "10-docker-kubernetes/project/aws/k3s.yaml"]
+    expired_at: 2027-12-31
+  - id: AWS-0011
+    statement: "No web application firewall in the labs, it costs money from the first hour. For the real go-live it is on the list (or a CloudFront plan that includes it)."
+    paths: ["04-ops-dashboard/project/aws/dashboard.yaml", "11-aws-terraform/project/modules/edge/main.tf"]
+    expired_at: 2027-06-30
+  - id: AWS-0013
+    statement: "With the free address *.cloudfront.net Amazon decides about TLS. With an own domain we demand TLS 1.2 (Module 11 does)."
+    paths: ["04-ops-dashboard/project/aws/dashboard.yaml"]
+    expired_at: 2027-12-31
+  - id: AWS-0039
+    statement: "The EKS sprint lives for an afternoon and holds only demo secrets."
+    paths: ["11-aws-terraform/project/eks-sprint/main.tf"]
+    expired_at: 2027-12-31
+  - id: AWS-0040
+    statement: "The address of the EKS sprint is public, but only your own address may use it (variable my_address)."
+    paths: ["11-aws-terraform/project/eks-sprint/main.tf"]
+    expired_at: 2027-12-31
+  - id: DS-0002
+    statement: "The practice server of Module 9 is a pretend machine that you harden yourself. It needs root, and it never leaves your computer."
+    paths: ["09-linux-networking-shell/project/practice-host/Dockerfile"]
+    expired_at: 2027-12-31
