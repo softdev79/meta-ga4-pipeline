@@ -26,8 +26,8 @@ function picture(chart) {
     const L = 95, R = chart.right || 300, T = chart.series.length > 1 ? 66 : 30, B = 70, w = 1500 - L - R, h = high - T - B, xs = chart.x, max = chart.max || Math.max(...chart.series.flatMap((s) => s[1].filter((v) => v !== null)));
     const step = nice(max / 4), limit = chart.max || Math.ceil((max * 1.02) / step) * step, X = (v) => L + ((v - xs[0]) / (xs.at(-1) - xs[0])) * w, Y = (v) => T + h - (v / limit) * h;
     for (let v = 0; v <= limit + 1e-9; v += step) svg += `<line x1="${L}" x2="${L + w}" y1="${Y(v)}" y2="${Y(v)}" stroke="#${GRID}" stroke-width="2"/><text x="${L - 14}" y="${Y(v) + 8}" text-anchor="end">${show(Math.round(v * 100) / 100)}</text>`;
-    const every = Math.ceil(xs.length / 9);
-    xs.forEach((v, i) => { if (i % every === 0 || i === xs.length - 1 && i % every > every / 2) svg += `<text x="${X(v)}" y="${T + h + 34}" text-anchor="middle">${chart.xLabels ? escape(chart.xLabels[i]) : show(v)}</text>`; });
+    const every = chart.every || Math.ceil(xs.length / 9);
+    xs.forEach((v, i) => { if (i % every === 0 || !chart.every && i === xs.length - 1 && i % every > every / 2) svg += `<text x="${X(v)}" y="${T + h + 34}" text-anchor="middle">${chart.xLabels ? escape(chart.xLabels[i]) : show(v)}</text>`; });
     svg += `<text x="${L + w / 2}" y="${high - 4}" text-anchor="middle">${escape(chart.xName || "")}</text>`;
     (chart.marks || []).forEach(([v, name]) => { svg += `<line x1="${L}" x2="${L + w}" y1="${Y(v)}" y2="${Y(v)}" stroke="#${C.slate}" stroke-width="2.5" stroke-dasharray="10 7"/><text x="${L + 12}" y="${Y(v) - 10}" class="strong">${escape(name)}</text>`; });
     const ends = [];
@@ -38,7 +38,7 @@ function picture(chart) {
       ends.push(chart.at === "max" ? { name, end: peak, x: X(xs[k]) + 22, y: Y(peak) - 6 } : { name, end, x: last[0] + 18, y: last[1] });
       if (chart.at === "max") svg += `<circle cx="${X(xs[k])}" cy="${Y(peak)}" r="9" fill="#${COLOURS[i]}" stroke="#fff" stroke-width="4"/>`;
     });
-    ends.sort((a, b) => a.y - b.y).forEach((e, i) => { if (i && e.y - ends[i - 1].y < 56) e.y = ends[i - 1].y + 56; svg += `<text x="${e.x}" y="${e.y + 1}" class="strong">${escape(e.name)}</text><text x="${e.x}" y="${e.y + 27}">${escape(show(e.end, chart.unit))}</text>`; });
+    ends.sort((a, b) => a.y - b.y).forEach((e, i) => { if (i && e.y - ends[i - 1].y < 56) e.y = ends[i - 1].y + 56; svg += `<text x="${e.x}" y="${e.y + 1}" class="strong halo">${escape(e.name)}</text><text x="${e.x}" y="${e.y + 27}" class="halo">${escape(show(e.end, chart.unit))}</text>`; });
     if (chart.series.length > 1) top = legend(chart.series.map((s) => s[0]));
   } else {
     const L = (chart.left || 4.2) * 100, room = 1500 - L - 190, all = chart.rows.flatMap((r) => r[1]), max = chart.max || Math.max(...all), many = chart.kind === "groups" ? chart.names.length : 1, thick = many > 1 ? 32 : 36, slot = many > 1 ? 42 * many + 38 : 78, T = many > 1 ? 70 : 24;
@@ -58,7 +58,7 @@ function picture(chart) {
   body{margin:0;width:${W}px;height:${H}px;background:#fff;color:#${C.ink};font-family:Overpass;position:relative;overflow:hidden}
   h1{position:absolute;left:50px;top:34px;margin:0;font:700 38px/1.15 Besley;color:#${C.green}} h2{position:absolute;left:50px;top:90px;margin:0;font:400 24px/1.3 Overpass;color:#${C.slate}}
   footer{position:absolute;right:50px;bottom:14px;font:600 18px Overpass;color:#${C.slate}} footer b{color:#D9570F;font-weight:800;margin-right:9px;letter-spacing:.05em} .hills{position:absolute;inset:0;width:${W}px;height:${H}px} .hills path{fill:none;stroke:#${C.mint};stroke-width:2.5}
-  main{position:absolute;left:50px;top:150px} main svg{overflow:visible} text{font:400 22px Overpass;fill:#${C.slate}} .strong{font-weight:700;fill:#${C.ink}} .name{fill:#${C.ink};font-size:24px}
+  main{position:absolute;left:50px;top:150px} main svg{overflow:visible} text{font:400 22px Overpass;fill:#${C.slate}} .halo{paint-order:stroke;stroke:#fff;stroke-width:8px;stroke-linejoin:round} .strong{font-weight:700;fill:#${C.ink}} .name{fill:#${C.ink};font-size:24px}
   .legend{position:absolute;left:0;top:-4px;display:flex;gap:34px;font:600 22px Overpass;z-index:2;background:#fff} .legend span{display:flex;align-items:center;gap:10px;padding-top:3px} .legend i{width:22px;height:22px;border-radius:5px;margin-top:-4px}
   </style><svg class="hills">${hills}</svg><h1>${rich(chart.title)}</h1><h2>${rich(chart.sub || "")}</h2><main><div class="legend">${top}</div><svg width="1500" height="${high}">${svg}</svg></main>${foot(chart.ref)}`;
 }

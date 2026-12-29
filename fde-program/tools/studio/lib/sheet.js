@@ -51,7 +51,7 @@ class Sheet {
     const [, from, how, to] = way.match(/^([\w.]+)\s*(<>|--|>|<)\s*([\w.]+)$/) || [];
     if (!from) throw new Error(`I do not understand the arrow "${way}"`);
     const [a, sideA] = this.end(from), [b, sideB] = this.end(to);
-    const points = o.via ? [this.side(a, sideA || this.towards(a, o.via[0])), ...o.via, this.side(b, sideB || this.towards(b, o.via.at(-1)))] : route(a, sideA, b, sideB, o.shift || 0, this);
+    const points = o.via ? [this.side(a, sideA || this.towards(a, o.via[0]), o.from), ...o.via, this.side(b, sideB || this.towards(b, o.via.at(-1)), o.to)] : route(a, sideA, b, sideB, o, this);
     this.line(points, { kind: "plain", ...o, end: how !== "--" && how !== "<", start: how === "<>" || how === "<" });
     if (label || o.n) {
       const legs = points.slice(1).map((p, i) => [points[i], p]).sort((p, q) => length(q) - length(p));
@@ -67,8 +67,8 @@ class Sheet {
     if (!this.at[id]) throw new Error(`There is no box "${id}" in "${this.title}"`);
     return [this.at[id], side];
   }
-  side(b, side) {
-    return { left: [b.x, b.y + b.h / 2], right: [b.x + b.w, b.y + b.h / 2], top: [b.x + b.w / 2, b.y], bottom: [b.x + b.w / 2, b.y + b.h] }[side];
+  side(b, side, part = 0.5) {                                          // part: where on this side, 0 = left or top, 1 = right or bottom
+    return { left: [b.x, b.y + b.h * part], right: [b.x + b.w, b.y + b.h * part], top: [b.x + b.w * part, b.y], bottom: [b.x + b.w * part, b.y + b.h] }[side];
   }
   towards(b, [px, py]) {
     const dx = px - (b.x + b.w / 2), dy = py - (b.y + b.h / 2);
@@ -77,13 +77,13 @@ class Sheet {
 }
 const length = ([p, q]) => Math.hypot(p[0] - q[0], p[1] - q[1]);
 
-function route(a, sideA, b, sideB, shift, sheet) {
+function route(a, sideA, b, sideB, { shift = 0, from, to }, sheet) {
   const gapX = Math.max(b.x - (a.x + a.w), a.x - (b.x + b.w)), gapY = Math.max(b.y - (a.y + a.h), a.y - (b.y + b.h));
-  const fixed = sideA || sideB, flat = (s) => ["left", "right"].includes(s);
+  const fixed = sideA || sideB || from || to, flat = (s) => ["left", "right"].includes(s);
   const across = sideA ? flat(sideA) : sideB && gapX >= 0 ? flat(sideB) || gapY < 0 : gapX >= 0 && (gapY < 0 || gapX >= gapY);
   sideA ||= across ? (b.x > a.x ? "right" : "left") : b.y > a.y ? "bottom" : "top";
   sideB ||= across ? (b.x > a.x ? "left" : "right") : b.y > a.y ? "top" : "bottom";
-  const p = sheet.side(a, sideA), q = sheet.side(b, sideB);
+  const p = sheet.side(a, sideA, from), q = sheet.side(b, sideB, to);
   const flatA = ["left", "right"].includes(sideA), flatB = ["left", "right"].includes(sideB);
   if (flatA && flatB) {                                              // straight where both boxes share a height
     const low = Math.max(a.y, b.y), high = Math.min(a.y + a.h, b.y + b.h);

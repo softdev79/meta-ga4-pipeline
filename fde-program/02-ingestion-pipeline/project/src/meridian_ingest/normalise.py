@@ -24,8 +24,7 @@ def parse_date(text: str | None) -> datetime:
     value = (text or "").strip()
     for pattern in DATE_FORMATS:
         try:
-            # %b matches 'Nov', so 'NOV' becomes 'Nov' first. title() leaves digits alone.
-            return datetime.strptime(value.title(), pattern)
+            return datetime.strptime(value, pattern)  # %b does not care about capitals: Nov, NOV and nov are the same
         except ValueError:
             continue
     raise ValueError(f"unreadable date {text!r}")

@@ -12,7 +12,7 @@ from sqlalchemy import text
 
 from . import logs
 from .config import DEFAULT_LEGACY, Settings
-from .pipeline import TooManyBadRecords, run
+from .pipeline import TooManyBadRecords, replay, run
 from .sources import VIEWS
 from .target import Target
 
@@ -34,6 +34,12 @@ def cmd_run(settings: Settings, args) -> int:
         print(f"STOPPED: {err}\nNothing is lost. Look at `python -m meridian_ingest quarantine`, talk to the data owner, then run again.")
         return 2
     print(table([{"entity": name, **counts} for name, counts in report.by_entity.items()]) if report.read else "Nothing new since the last run.")
+    return 0
+
+
+def cmd_replay(settings: Settings, args) -> int:
+    report = replay(Target(settings.target_url))
+    print(f"{report.read} parked records checked again: {report.loaded} are good now, {report.quarantined} stay parked.")
     return 0
 
 
@@ -102,6 +108,7 @@ def main(argv: list[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("run", help="load everything that changed since the last run").set_defaults(go=cmd_run)
     commands.add_parser("status", help="row counts and the last five runs").set_defaults(go=cmd_status)
+    commands.add_parser("replay", help="check the parked records again, after you repaired a rule").set_defaults(go=cmd_replay)
     quarantine = commands.add_parser("quarantine", help="which records were refused, and why")
     quarantine.add_argument("--limit", type=int, default=5)
     quarantine.set_defaults(go=cmd_quarantine)

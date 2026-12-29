@@ -103,6 +103,11 @@ class Target:
             con.execute(text("DELETE FROM quarantine WHERE entity = :e AND source_key = :k"),
                         [{"e": entity, "k": key} for key in accepted])
 
+    @staticmethod
+    def parked(con, entity: str) -> list[tuple[str, dict]]:
+        rows = con.execute(text("SELECT source_key, payload FROM quarantine WHERE entity = :e ORDER BY source_key"), {"e": entity})
+        return [(key, json.loads(payload)) for key, payload in rows]
+
     def known(self, table: str, column: str) -> set:
         with self.engine.connect() as con:
             return set(con.execute(text(f"SELECT {column} FROM {table}")).scalars())

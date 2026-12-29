@@ -67,18 +67,20 @@ class Checker:
         self.products = self.target.known("products", "sku")
 
     def check(self, model: type[BaseModel], row: dict) -> tuple[BaseModel | None, list[str]]:
+        record, reasons = None, []
         try:
             record = model.model_validate(row)
         except ValidationError as err:
-            return None, explain(err)
-        reasons = []
-        if isinstance(record, Order):
-            if record.customer_id not in self.customers:
-                reasons.append(f"CUST_ID: customer {record.customer_id} does not exist")
-            for line in record.lines:
-                if line.sku not in self.products:
-                    reasons.append(f"lines.{line.line_no}.PROD_CD: product {line.sku!r} does not exist")
+            reasons = explain(err)
+        if model is Order:
+            reasons += self.unknown(row)
         return (None, reasons) if reasons else (record, [])
+
+    def unknown(self, row: dict) -> list[str]:
+        """Uses the raw values, so an order with a broken date also learns that its customer does not exist."""
+        reasons = [] if row["CUST_ID"] in self.customers else [f"CUST_ID: customer {row['CUST_ID']} does not exist"]
+        return reasons + [f"lines.{line['LINE_NO']}.PROD_CD: product {line['PROD_CD']!r} does not exist"
+                          for line in row["lines"] if line["PROD_CD"] not in self.products]
 
 
 def run(source: Source, target: Target, *, batch_size: int = 500, max_bad_rate: float = 0.05,
@@ -118,13 +120,44 @@ def run(source: Source, target: Target, *, batch_size: int = 500, max_bad_rate: 
                                                 "loaded": len(good), "quarantined": len(rejected), "row_ver": rows[-1]["ROW_VER"]})
                 after_batch(entity, number)
                 if report.read >= min_sample and report.bad_rate > max_bad_rate:
-                    raise TooManyBadRecords(f"{report.bad_rate:.1%} of {report.read} records are bad (limit {max_bad_rate:.0%})")
+                    raise TooManyBadRecords(f"{report.bad_rate:.1%} of {report.read} records are bad (limit {max_bad_rate:.1%})")
     except Exception as err:
         target.finish_run(report.run_id, "failed", _counts(report), note=f"{type(err).__name__}: {err}"[:500])
         log.error("run failed", extra={"run_id": report.run_id, "error": str(err)})
         raise
     target.finish_run(report.run_id, "succeeded", _counts(report))
     log.info("run finished", extra={"run_id": report.run_id, **_counts(report)})
+    return report
+
+
+def replay(target: Target) -> Report:
+    """Check the parked records again, after *you* repaired a rule.
+
+    The bookmark has already passed these rows, so a normal run never looks at them again. A record that is
+    repaired in the old system needs no replay: it gets a new ROW_VER and comes back by itself.
+    """
+    report = Report(uuid.uuid4().hex[:12])
+    target.start_run(report.run_id)
+    checker = Checker(target)
+    models = dict(ORDER_OF_LOADING)
+    with target.transaction() as con:
+        for entity, _ in ORDER_OF_LOADING:
+            if entity == "orders":
+                checker.load_references()
+            good, rejected = [], []
+            for key, row in target.parked(con, entity):
+                record, reasons = checker.check(models[entity], row)
+                if record:
+                    good.append((key, record))
+                else:
+                    rejected.append((key, reasons, row))
+            target.upsert(con, entity, [record.model_dump(exclude={"lines"}) for _, record in good])
+            if entity == "orders":
+                target.replace_lines(con, [record for _, record in good])
+            target.quarantine(con, entity, report.run_id, rejected, [key for key, _ in good])
+            if good or rejected:
+                report.add(entity, len(good), len(rejected))
+    target.finish_run(report.run_id, "replayed", _counts(report))
     return report
 
 
