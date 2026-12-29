@@ -41,8 +41,8 @@ python contain.py user report-export
 ```
 
 ```text
-WOULD  switch off the key AKIARZPUZDIKBJAHF7D4 of report-export, made on 29 Dec 2026
-WOULD  switch off the key AKIARZPUZDIKCHDOOLBR of report-export, made on 29 Dec 2026
+WOULD  switch off the key AKIAI44QH8DHBEXAMPLE of report-export, made on 29 Dec 2026
+WOULD  switch off the key AKIAIOSFODNN7EXAMPLE of report-export, made on 29 Dec 2026
 WOULD  forbid report-export everything
 
 Nothing has happened. If this is right, add --really.

@@ -6,3 +6,7 @@ useDefault = true
 description = "The teaching material says itself when something is only pretend"
 regexTarget = "line"
 regexes = ['''(?i)pretend''', '''SECRET = "portal"''']
+
+[[allowlists]]
+description = "Key numbers that our AWS simulator invents for its pretend account 123456789012"
+regexes = ['''AKIARZPUZDIK[A-Z0-9]{8}''']
