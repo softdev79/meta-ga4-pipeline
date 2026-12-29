@@ -1,4 +1,4 @@
-"""Thursday, 17 December 2026, 06:25. Your phone rings: the budget alarm of Meridian's AWS account. Find out what happened.
+"""Friday, 17 December 2027, 06:25. Your phone rings: the budget alarm of Meridian's AWS account. Find out what happened.
 
     python drill.py start               writes the evidence into the folder "case"
     python drill.py questions           fourteen questions that Meera (security) and Priya (sponsor) will ask you
@@ -24,7 +24,7 @@ CASE = Path(__file__).resolve().parent / "case"
 KEY, SECOND_KEY = "AKIA7PRETEND0OLDKEY1", "AKIA7PRETEND0NEWKEY2"
 OFFICE, OUR_SERVER, ATTACKER, ATTACKER_2, SCANNER = "203.0.113.9", "203.0.113.50", "198.51.100.23", "192.0.2.200", "203.0.113.77"
 BUCKET = "meridian-exports-2023"
-at = lambda text: datetime.fromisoformat(f"2026-12-{text}+00:00")
+at = lambda text: datetime.fromisoformat(f"2027-12-{text}+00:00")
 
 
 # ---- the evidence ----
@@ -40,7 +40,7 @@ def cloudtrail(r: random.Random) -> list[dict]:
     script, cli = "Boto3/1.26.4 Python/3.9.13 Linux/5.10", "aws-cli/2.27.1 Python/3.13.3 Linux/6.1 exe/x86_64"
     for day in range(10, 17):                       # the nightly export of an old script. Nobody has thought about it since 2023
         for n, name in enumerate(("sales", "stock", "returns")):
-            events.append(call(at(f"{day} 20:30:0{n * 3}"), "PutObject", "s3", "report-export", OUR_SERVER, script, KEY, asked={"bucketName": BUCKET, "key": f"nightly/{name}-2026-12-{day}.csv"}))
+            events.append(call(at(f"{day} 20:30:0{n * 3}"), "PutObject", "s3", "report-export", OUR_SERVER, script, KEY, asked={"bucketName": BUCKET, "key": f"nightly/{name}-2027-12-{day}.csv"}))
     for _ in range(260):                            # daily life
         when = at("10 03:30:00") + timedelta(minutes=r.randrange(9_400))
         who, name, source, ip = r.choice([("meridian-live-server/i-0a1b2c3d", "GetParameter", "ssm", OUR_SERVER), ("meridian-live-server/i-0a1b2c3d", "PutMetricData", "monitoring", OUR_SERVER), ("meridian-agent/handler", "GetItem", "dynamodb", "lambda.amazonaws.com"),

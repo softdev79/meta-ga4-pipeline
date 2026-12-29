@@ -90,7 +90,8 @@ mkdir -p runs
 case ${1:-all} in
   python) python_packages ;;
   node) node_packages ;;
-  images | config | secrets | parts | hook | before-commit) "$1" ;;
+  hook | before-commit) "$1"; exit ;;
+  images | config | secrets | parts) "$1" ;;
   all) python_packages; node_packages; images; config; secrets ;;
   *) sed -n '2,14p' "$0"; exit 2 ;;
 esac

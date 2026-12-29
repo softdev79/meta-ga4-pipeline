@@ -30,11 +30,11 @@ def say(capsys, monkeypatch, *words) -> str:
 def test_a_careful_reader_finds_every_answer(case, capsys, monkeypatch):
     calls = [json.loads(line) for line in (case / "cloudtrail.jsonl").read_text().splitlines()]
     name = lambda c: c["userIdentity"].get("userName")
-    normal = {c["sourceIPAddress"] for c in calls if c["eventTime"] < "2026-12-16T12"}
+    normal = {c["sourceIPAddress"] for c in calls if c["eventTime"] < "2027-12-16T12"}
     strange = [c for c in calls if c["sourceIPAddress"] not in normal]
     assert {name(c) for c in strange} == {"report-export"}
     first = strange[0]
-    pushed = datetime(2026, 12, 16, 18, 52) - timedelta(hours=5, minutes=30)
+    pushed = datetime(2027, 12, 16, 18, 52) - timedelta(hours=5, minutes=30)
     started = datetime.fromisoformat(first["eventTime"][:-1])
     files = [c["requestParameters"]["key"] for c in strange if c["eventName"] == "GetObject"]
     private = [f for f in files if "customers" in f]
