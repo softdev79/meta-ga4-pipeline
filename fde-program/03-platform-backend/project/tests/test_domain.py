@@ -46,8 +46,6 @@ def test_buttons_match_the_rules():
                     assert allowed == (to in offered)
 
 
-def test_every_status_can_reach_an_end():
-    def ends(status, seen=()):
-        moves = domain.MOVES[status]
-        return not moves or any(ends(m, (*seen, status)) for m in moves if m not in seen)
-    assert all(ends(status) for status in domain.MOVES)
+def test_only_two_statuses_have_no_way_out():
+    """If you add a status and forget the way out, orders get stuck in it for ever. This test notices."""
+    assert {status for status, moves in domain.MOVES.items() if not moves} == {"cancelled", "returned"}
