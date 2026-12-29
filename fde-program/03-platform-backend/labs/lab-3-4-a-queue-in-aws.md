@@ -17,7 +17,7 @@ Open CloudShell in **us-east-1**:
 ```bash
 git clone --depth 1 https://github.com/YOUR-NAME/YOUR-REPO.git code && cd code
 cd $(dirname $(find . -path "*tools/aws/stack.sh"))
-./stack.sh up fde-m03 ../../03-platform-backend/project/aws/backend.yaml \
+./stack.sh up meridian-backend ../../03-platform-backend/project/aws/backend.yaml \
   RepoUrl=https://github.com/YOUR-NAME/YOUR-REPO.git
 ```
 
@@ -86,7 +86,7 @@ All three are done within a second or two.
 A message that nobody can read. In CloudShell:
 
 ```bash
-QUEUE=$(aws cloudformation describe-stacks --stack-name fde-m03 --query "Stacks[0].Outputs[?OutputKey=='EventQueue'].OutputValue" --output text)
+QUEUE=$(aws cloudformation describe-stacks --stack-name meridian-backend --query "Stacks[0].Outputs[?OutputKey=='EventQueue'].OutputValue" --output text)
 aws sqs send-message --queue-url $QUEUE --message-body "I am not JSON"
 ```
 
@@ -97,7 +97,7 @@ On the server: `journalctl -u meridian-worker -f`. You see `event failed`. After
 ## Clean up: do this today
 
 ```bash
-./stack.sh down fde-m03
+./stack.sh down meridian-backend
 python3 leftovers.py
 ```
 

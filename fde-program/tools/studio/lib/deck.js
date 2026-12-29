@@ -77,6 +77,19 @@ class Deck {
       s.addText([{ text: head, options: { bold: true, fontSize: 18, breakLine: true } }, ...this.words(text, { fontSize: 15 })], { x: 7.85, y, w: 4.88, h: h - 0.12, margin: 0, color: S.text1, valign: "top", isTextBox: true, objectName: head });
     }
   }
+  /** A screenshot or photo on the left, up to three short remarks on the right. */
+  async photo(title, name, say, notes) {
+    const s = this.slide("PAGE", title, notes), { S } = this;
+    const image = await sharp(this.picture(name)).resize(1700).jpeg({ quality: 84 }).toBuffer();
+    const { width, height } = await sharp(image).metadata();
+    const w = Math.min(8.3, (4.95 * width) / height), h = (w * height) / width;
+    s.addImage({ data: "image/jpeg;base64," + image.toString("base64"), x: X, y: 1.65, w, h, altText: title, objectName: "Photo" });
+    for (const [i, [icon, head, text]] of say.entries()) {
+      const y = 1.75 + i * 1.6, x = X + w + 0.35;
+      await this.disc(s, icon, x, y, 0.56);
+      s.addText([{ text: head, options: { bold: true, fontSize: 17, breakLine: true } }, ...this.words(text, { fontSize: 14 })], { x: x + 0.72, y: y - 0.05, w: 12.73 - x - 0.72, h: 1.4, margin: 0, color: S.text1, valign: "top", isTextBox: true, objectName: `Remark ${i + 1}` });
+    }
+  }
   async diagram(sheet, notes, { title = sheet.title, say } = {}) {
     const s = this.slide("PAGE", title, notes);
     if (say || sheet.sub) s.addText(this.words(say || sheet.sub), { x: X, y: 1.22, w: WIDE, h: 0.36, margin: 0, fontSize: 16, color: this.S.accent3, isTextBox: true, objectName: "Subtitle" });
@@ -96,6 +109,7 @@ class Deck {
   // [icon, head, text] in two or three columns
   async cards(title, items, notes, { columns = items.length === 4 ? 2 : 3, hot = -1 } = {}) {
     const s = this.slide("PAGE", title, notes), rows = Math.ceil(items.length / columns), gap = 0.3, w = (WIDE - gap * (columns - 1)) / columns, room = (LOW - TOP - 0.1 - gap * (rows - 1)) / rows, size = rows > 2 ? 14 : 16;
+    if (rows === 1) return this.pillars(s, title, items, w, gap, hot);
     const need = Math.max(...items.map(([, , t]) => 1.2 + linesOf(t, w - (columns === 2 ? 1.3 : 0.5), size) * size * 0.0172)), h = Math.min(room, Math.max(1.5, need + 0.12)), y0 = TOP + 0.1 + Math.min(0.5, (room - h) * rows * 0.25);
     if (need > room) this.problems.push(`slide ${this.count} "${title}": too much text in a card`);
     for (const [i, [icon, head, text]] of items.entries()) {
@@ -144,6 +158,19 @@ class Deck {
     }
   }
   // Stations of a walk, from left to right
+  /** One row of cards: large, with the icon on top, so the slide is not half empty. */
+  async pillars(s, title, items, w, gap, hot) {
+    const need = (size) => Math.max(...items.map(([, head, t]) => 1.55 + linesOf(head, w - 0.7, 22) * 0.38 + linesOf(t, w - 0.7, size) * size * 0.0172));
+    const size = [20, 18, 16].find((v) => need(v) < 4.3) || 15, h = Math.min(4.7, Math.max(3.7, need(size) + 0.5));
+    if (need(size) > 4.5) this.problems.push(`slide ${this.count} "${title}": too much text in a card`);
+    for (const [i, [icon, head, text]] of items.entries()) {
+      const x = X + i * (w + gap), y = 1.75, top = linesOf(head, w - 0.7, 22) * 0.38;
+      s.addShape(this.pres.ShapeType.roundRect, { x, y, w, h, rectRadius: 0.1, fill: { color: this.S.background2 }, line: { color: this.S.background2, width: 0.5 }, objectName: `Card ${i + 1}` });
+      await this.disc(s, icon, x + 0.35, y + 0.35, 0.85, i === hot ? "accent2" : "accent1", i === hot ? C.ink : C.white);
+      s.addText(this.words(head), { x: x + 0.35, y: y + 1.42, w: w - 0.6, h: top, margin: 0, fontSize: 22, bold: true, color: this.S.text1, valign: "top", isTextBox: true, objectName: head });
+      s.addText(this.words(text), { x: x + 0.35, y: y + 1.55 + top, w: w - 0.65, h: h - 1.75 - top, margin: 0, fontSize: size, color: this.S.text1, valign: "top", isTextBox: true, objectName: `Text ${i + 1}` });
+    }
+  }
   async steps(title, items, notes, { sub } = {}) {
     const s = this.slide("PAGE", title, notes), n = items.length, w = WIDE / n, y = 2.2, up = (i) => (i % 2 ? 0.0 : 0.5);
     if (sub) s.addText(this.words(sub), { x: X, y: 1.22, w: WIDE, h: 0.36, margin: 0, fontSize: 16, color: this.S.accent3, isTextBox: true, objectName: "Subtitle" });
