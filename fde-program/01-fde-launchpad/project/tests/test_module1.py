@@ -51,6 +51,15 @@ def test_an_answer_cannot_change_the_data():
         gym.run("core", "DELETE FROM orders")
 
 
+def test_free_queries_print_a_table_and_cannot_write(capsys):
+    assert gym.main(["sql", "SELECT code, city FROM warehouses ORDER BY code"]) == 0
+    assert "BHI   Bhiwandi" in capsys.readouterr().out
+    assert gym.main(["sql", "--legacy", "SELECT COUNT(*) AS n FROM ORD_HDR"]) == 0
+    assert "12000" in capsys.readouterr().out
+    assert gym.main(["sql", "DELETE FROM orders"]) == 1
+    assert "readonly" in capsys.readouterr().out
+
+
 def test_core_schema_refuses_overselling(databases):
     con = sqlite3.connect(databases / "core.db")
     with pytest.raises(sqlite3.IntegrityError):

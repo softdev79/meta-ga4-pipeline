@@ -7,6 +7,8 @@
     python gym.py solution 7     one correct answer (try first!)
     python gym.py progress       how many you have solved
     python gym.py tables         list every table and column
+    python gym.py sql "SELECT status, COUNT(*) FROM orders GROUP BY status"        try any query
+    python gym.py sql --legacy "SELECT ORD_NO, ORD_DT, TOT_AMT FROM ORD_HDR"      the same on the old database
 """
 from __future__ import annotations
 
@@ -99,6 +101,27 @@ def tables() -> None:
             print(f"  {table}({columns})")
 
 
+def free_query(args: list[str], most: int = 20) -> None:
+    """Run what the learner typed and print a small table."""
+    db = "legacy" if "--legacy" in args else "core"
+    words = [a for a in args if a != "--legacy"]
+    if not words:
+        raise GymError('Put the query in quotes:  python gym.py sql "SELECT * FROM warehouses"')
+    if not DATABASES[db].exists():
+        raise GymError("The practice databases are not built yet. Run:  python gym.py start")
+    with sqlite3.connect(f"file:{DATABASES[db]}?mode=ro", uri=True) as con:
+        try:
+            cursor = con.execute(" ".join(words))
+            rows, names = cursor.fetchall(), [c[0] for c in cursor.description or []]
+        except sqlite3.Error as err:
+            raise GymError(f"SQL error: {err}") from err
+    text = [["NULL" if v is None else f"{v:,.2f}" if isinstance(v, float) else str(v) for v in row] for row in rows[:most]]
+    wide = [max(len(r[i]) for r in [names, *text]) for i in range(len(names))]
+    for row in [names, ["-" * w for w in wide], *text]:
+        print("  ".join(cell.ljust(w) for cell, w in zip(row, wide, strict=True)).rstrip())
+    print(f"({len(rows)} rows)" if len(rows) <= most else f"({len(rows):,} rows, the first {most} are shown)")
+
+
 def main(argv: list[str]) -> int:
     command, rest = (argv[0], argv[1:]) if argv else ("help", [])
     try:
@@ -112,6 +135,8 @@ def main(argv: list[str]) -> int:
             progress()
         elif command == "tables":
             tables()
+        elif command == "sql":
+            free_query(rest)
         elif command in ("show", "check", "hint", "solution") and rest:
             item = question(rest[0])
             if command == "show":
