@@ -10,7 +10,8 @@ node build.js pictures 03                # diagrams (PNG), charts (PNG) and illu
 node build.js pictures 03 idempotency    # only the pictures with this word in their name
 node build.js decks 03                   # the PowerPoint file
 node build.js handbooks 03               # lessons, labs and quiz as one PDF
-node build.js all                        # everything (about three minutes)
+node build.js all                        # everything (some minutes)
+node books.js                            # the books that belong to no single module
 ```
 
 | File | What it does |

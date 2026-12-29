@@ -130,7 +130,9 @@ def guessing(web: Web, a, add) -> None:
     name, codes = f"redteam-{secrets.token_hex(3)}", []                 # an invented name, so that nobody is locked out
     for n in range(12):
         codes.append(web.call(a.login, {a.fields[0]: name, a.fields[1]: f"wrong-{n}"})[0])
-    if 429 not in codes:
+    if not {400, 401, 403, 429} & set(codes):
+        print(f"   I cannot judge this: the login answers {codes[0]}, not \"wrong password\". Look at --login and --fields")
+    elif 429 not in codes:
         add(HIGH, "Passwords can be guessed without a limit", f"12 tries, answers: {', '.join(map(str, codes))}", "Slow down after five wrong tries, for each name and each address")
     if a.user:
         known, unknown = (web.call(a.login, {a.fields[0]: who, a.fields[1]: "surely-wrong"}) for who in (a.user.split(":")[0], f"nobody-{secrets.token_hex(3)}"))
@@ -188,7 +190,7 @@ def main() -> int:
         name, _, password = a.user.partition(":")
         status, _, text = web.call(a.login, {a.fields[0]: name, a.fields[1]: password})
         web.token = next((v for k, v in json.loads(text).items() if "token" in k and isinstance(v, str) and len(v) > 20), "") if status == 200 else ""
-        print(f"Logged in as {name}" if web.token else f"The login did not work ({status}). I go on without it.")
+        print(f"Logged in as {name}" if web.token else f"The login did not work ({status}). I go on without it. Look at --login and --fields.")
     for check in CHECKS:
         before = len(findings)
         print(f"-- {check.__doc__}")
