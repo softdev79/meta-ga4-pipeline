@@ -5,7 +5,7 @@ const path = require("path");
 const { pathToFileURL } = require("url");
 const hljs = require("highlight.js");
 const MarkdownIt = require("markdown-it");
-const { ROOT, C, folder, fonts, escape, contours } = require("./brand");
+const { ROOT, C, folder, fonts, escape, contours, sharp } = require("./brand");
 
 const slug = (s) => s.toLowerCase().replace(/<[^>]+>|&[a-z]+;/g, "").replace(/[^\p{L}\p{N}\s-]/gu, "").trim().replace(/\s/g, "-");
 const COLOR = { NOTE: ["Note", "E3F1EB", "0B5D45"], TIP: ["Tip", "E3F1EB", "0B5D45"], IMPORTANT: ["Important", "FDE9DE", "C24E0C"], WARNING: ["Careful", "FDE9DE", "C24E0C"], CAUTION: ["Danger", "FDE9DE", "C24E0C"] };
@@ -30,9 +30,9 @@ function markdown(file, chapter, chapters) {
     if (other) return `<a href="#${other.id}${hash ? `--${hash}` : ""}">`;
     return '<a class="file">';                                                                   // a file of the project: only its name
   };
-  let text = fs.readFileSync(file, "utf8").replace(/<!--[\s\S]*?-->/g, "");
+  let text = fs.readFileSync(file, "utf8").replace(/<!--[\s\S]*?-->/g, "").replace(/^!\[[^\n]*\n/, "").replace(/^Next[\w ]*: \[[^\n]*$/gm, "");      // on paper nobody needs the cover twice or a link to the next page
   text = text.replace(/<details(?: open)?>\s*<summary>([\s\S]*?)<\/summary>/g, (_, s) => `<div class="answer"><p class="answer-head">${s.replace(/<\/?b>/g, "")}</p>\n`).replace(/<\/details>/g, "\n</div>");
-  return md.render(text).replace(/<blockquote>\s*<p>\[!(\w+)\]\s*(<br>)?/g, (_, k) => `<blockquote class="call" style="background:#${COLOR[k][1]}"><p><b class="call-head" style="color:#${COLOR[k][2]}">${COLOR[k][0]}</b>`).replace(/<img ([^>]*)>/g, "<figure><img $1></figure>").replace(/<p>(<figure>[\s\S]*?<\/figure>)<\/p>/g, "$1").replace(/<pre>[\s\S]*?<\/pre>/g, (p) => (p.split("\n").length < 26 ? p.replace("<pre>", '<pre class="whole">') : p));
+  return md.render(text).replace(/<blockquote>\s*<p>\[!(\w+)\]\s*(<br>)?/g, (_, k) => `<blockquote class="call" style="background:#${COLOR[k][1]}"><p><b class="call-head" style="color:#${COLOR[k][2]}">${COLOR[k][0]}</b>`).replace(/<img ([^>]*)>/g, "<figure><img $1></figure>").replace(/<p>(<figure>[\s\S]*?<\/figure>)<\/p>/g, "$1").replace(/<li>(<p>)?\[[ x]\] /g, '<li class="todo">$1').replace(/<pre>[\s\S]*?<\/pre>/g, (p) => (p.split("\n").length < 26 ? p.replace("<pre>", '<pre class="whole">') : p));
 }
 
 const css = `${fonts}
@@ -48,9 +48,9 @@ p{margin:0 0 2.6mm} ul,ol{margin:0 0 3mm;padding-left:6mm} li{margin:0 0 1mm} li
 figure{margin:3.5mm 0 4.5mm;break-inside:avoid} figure img{width:100%;max-height:200mm;object-fit:contain;border:1px solid #${C.mint};border-radius:2.5mm} 
 code{font:400 .89em "Overpass Mono";background:#${C.pale};border-radius:1mm;padding:.2mm 1mm} pre{background:#${C.pale};border:1px solid #${C.mint};border-radius:2mm;padding:3mm 3.6mm;margin:2mm 0 3.6mm;white-space:pre-wrap;overflow-wrap:anywhere;break-inside:auto;line-height:1.38} pre.whole{break-inside:avoid} pre code{font-size:7.9pt;background:none;padding:0;overflow-wrap:anywhere}
 .hljs-comment,.hljs-quote{color:#5B6B7A;font-style:normal} .hljs-keyword,.hljs-selector-tag,.hljs-built_in,.hljs-literal{color:#0B5D45;font-weight:600} .hljs-string,.hljs-regexp{color:#A8430A} .hljs-number,.hljs-attr,.hljs-variable,.hljs-title{color:#1F5E93}
-table{border-collapse:collapse;width:100%;margin:2mm 0 4.5mm;font-size:9.1pt;line-height:1.4} thead{display:table-header-group} tr{break-inside:avoid} th{text-align:left;background:#${C.mint};padding:1.7mm 2.4mm;font-weight:700} td{padding:1.7mm 2.4mm;border-bottom:1px solid #DDE7E2;vertical-align:top} td code,th code{overflow-wrap:anywhere}
+table{border-collapse:collapse;width:100%;margin:2mm 0 4.5mm;font-size:9.1pt;line-height:1.4} thead{display:table-header-group} tr{break-inside:avoid} thead:not(:has(th:not(:empty))){display:none} th{text-align:left;background:#${C.mint};padding:1.7mm 2.4mm;font-weight:700} td{padding:1.7mm 2.4mm;border-bottom:1px solid #DDE7E2;vertical-align:top} td code,th code{overflow-wrap:anywhere}
 blockquote{margin:3mm 0 4mm;padding:3.2mm 4.4mm 1mm;background:#${C.pale};border-radius:2.5mm;break-inside:avoid} .call-head{display:block;font-size:9pt;margin-bottom:.6mm} .answer{margin:1.5mm 0 4mm;padding:2.6mm 4mm .8mm;background:#${C.pale};border-radius:2.5mm;font-size:9.5pt} .answer-head{font-weight:700;color:#${C.green};font-size:9pt;margin-bottom:.8mm}
-input[type=checkbox]{margin-right:1.5mm}`;
+li.todo{list-style:none;position:relative} li.todo::before{content:"";position:absolute;left:-5.6mm;top:.9mm;width:3mm;height:3mm;border:1.2px solid #${C.slate};border-radius:.6mm} p:has(+.answer){break-after:avoid} .answer{break-inside:avoid}`;
 
 function chaptersOf(nr) {
   const base = path.join(ROOT, folder(nr)), list = (dir) => (fs.existsSync(path.join(base, dir)) ? fs.readdirSync(path.join(base, dir)).filter((f) => f.endsWith(".md")).sort().map((f) => path.join(base, dir, f)) : []);
@@ -61,6 +61,12 @@ function chaptersOf(nr) {
 async function print(b, { chapters, title, sub, mark, scene, foot, out }) {
   const bodies = chapters.map((c) => { const html = markdown(c.file, c.id, chapters); c.title = (html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/) || [, c.id])[1].replace(/<[^>]+>/g, ""); return `<section class="chapter" id="${c.id}">${html}</section>`; });
   const hills = contours(title.length, 620, 420, 13, 46).map((d) => `<path d="${d}"/>`).join("");
+  const small = fs.mkdtempSync(path.join(os.tmpdir(), "book-"));                               // 300 dots per inch are enough on paper
+  for (const [i, html] of bodies.entries()) for (const [, url] of html.matchAll(/<img src="(file:[^"]+\.png)"/g)) {
+    const from = new URL(url), to = path.join(small, path.basename(from.pathname, ".png") + ".jpg");
+    if (!fs.existsSync(to)) await sharp(decodeURIComponent(from.pathname)).resize({ width: 2000, withoutEnlargement: true }).flatten({ background: "#fff" }).jpeg({ quality: 84, chromaSubsampling: "4:4:4", mozjpeg: true }).toFile(to);
+    bodies[i] = bodies[i].replaceAll(url, pathToFileURL(to).href);
+  }
   const page = await b.newPage(), file = path.join(os.tmpdir(), `book-${process.pid}-${path.basename(out)}.html`);
   const write = async (pages) => {
     let part = null;
@@ -79,7 +85,7 @@ async function print(b, { chapters, title, sub, mark, scene, foot, out }) {
   if (missing.length) throw new Error(`No page number for ${missing.map((c) => c.id)}`);
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, await write(pages));
-  fs.unlinkSync(file);
+  fs.unlinkSync(file); fs.rmSync(small, { recursive: true });
   await page.close();
   console.log(`   ${path.relative(ROOT, out)}  ${first.numPages} pages  ${Math.round(fs.statSync(out).size / 1024)} KB`);
 }

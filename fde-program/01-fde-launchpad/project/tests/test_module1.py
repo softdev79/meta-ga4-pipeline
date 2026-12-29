@@ -1,5 +1,6 @@
 """Checks for the Module 1 project. Run from the project folder:  python -m pytest -q"""
 import json
+import re
 import sqlite3
 import sys
 from pathlib import Path
@@ -74,3 +75,12 @@ def test_legacy_truth_matches_what_is_in_the_database(databases):
     con.close()
     assert bad_qty == truth["bad_quantity"] > 0
     assert truth["orphan_customer"] > 0
+
+
+def test_the_reference_queries_of_the_project_find_what_was_planted(databases, capsys):
+    folder = Path(gym.__file__).resolve().parent.parent / "solution"
+    truth = json.loads((databases / "legacy_truth.json").read_text())
+    assert gym.main(["sql", "--legacy", (folder / "data-quality.sql").read_text()]) == 0
+    assert re.search(rf"ALL TOGETHER.*  {len(truth['bad_orders'])}\n", capsys.readouterr().out)
+    assert gym.main(["sql", (folder / "late-orders.sql").read_text()]) == 0
+    assert "(10 rows)" in capsys.readouterr().out

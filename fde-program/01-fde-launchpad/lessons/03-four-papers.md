@@ -57,7 +57,7 @@ ADR means *architecture decision record*. In a year somebody will look at your w
 An ADR has four parts and never more than one page:
 
 ```text
-ADR-001: The data leaves the network, nobody comes in          Status: accepted, 3 August 2026
+ADR-001: The data leaves the network, nobody comes in          Status: accepted, 20 November 2026
 
 Context        The old database is behind a firewall. Its owner allows no door from the internet.
 Decision       A small program inside the network reads five views and sends the new rows out, encrypted.

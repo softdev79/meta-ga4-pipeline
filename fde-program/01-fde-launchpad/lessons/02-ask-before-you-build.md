@@ -97,7 +97,7 @@ cd fde-program/fde-lab
 python -m fdelab play meridian-legacy
 ```
 
-Take 60 minutes and a sheet of paper. At the end you get points for your questions, your problem sentence, your design and your defence. Play it again next week: most people start with about 50 points and reach 80.
+Take 60 minutes and a sheet of paper. At the end you get points for your questions, your problem sentence, your design and your defence. Play it again next week and compare the two reports.
 
 ## What goes wrong
 

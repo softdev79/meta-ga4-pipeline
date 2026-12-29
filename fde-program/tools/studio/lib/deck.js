@@ -80,7 +80,7 @@ class Deck {
   async diagram(sheet, notes, { title = sheet.title, say } = {}) {
     const s = this.slide("PAGE", title, notes);
     if (say || sheet.sub) s.addText(this.words(say || sheet.sub), { x: X, y: 1.22, w: WIDE, h: 0.36, margin: 0, fontSize: 16, color: this.S.accent3, isTextBox: true, objectName: "Subtitle" });
-    await onSlide(sheet, s, this.pres, { x: 0.5, y: 1.72, w: 12.33, h: 5.15 });
+    await onSlide(sheet, s, this.pres, { x: X, y: 1.72, w: WIDE, h: 5.15 });
   }
   async chart(chart, say, notes, { title = chart.title } = {}) {
     const s = this.slide("PAGE", title, notes);
